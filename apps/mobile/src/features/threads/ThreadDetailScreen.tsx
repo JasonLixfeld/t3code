@@ -738,10 +738,7 @@ function ThreadDetailBody(
     try {
       await props.onSendCommand(command);
     } catch (error) {
-      Dialog.alert(
-        gt("Could not update goal"),
-        error instanceof Error ? error.message : gt("Try again."),
-      );
+      Dialog.alert(gt("Could not update goal"), errorDisplayMessage(error, m) ?? gt("Try again."));
     }
     setGoalCommandPending(false);
   };

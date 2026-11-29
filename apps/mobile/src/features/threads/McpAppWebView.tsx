@@ -2,6 +2,7 @@ import { Button } from "../../components/ui/Button";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import * as Dialog from "../../components/ui/Dialog";
 import type { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   makeMcpAppHost,
   McpAppHostRefusal,
@@ -371,16 +372,24 @@ export function ThreadMcpApp(props: {
         ) {
           throw new McpAppHostRefusal({ message: "Declined by the user." });
         }
-        await enqueueThreadOutboxMessage({
-          environmentId: latest.current.props.environmentId,
-          threadId: latest.current.props.conversationThreadId,
-          messageId: MessageId.make(uuidv4()),
-          commandId: CommandId.make(uuidv4()),
-          text,
-          attachments: [],
-          dispatchMode: "queue",
-          createdAt: new Date().toISOString(),
-        });
+        try {
+          await enqueueThreadOutboxMessage({
+            environmentId: latest.current.props.environmentId,
+            threadId: latest.current.props.conversationThreadId,
+            messageId: MessageId.make(uuidv4()),
+            commandId: CommandId.make(uuidv4()),
+            text,
+            attachments: [],
+            dispatchMode: "queue",
+            createdAt: new Date().toISOString(),
+          });
+        } catch (error) {
+          Dialog.alert(
+            m(msg("Could not save the queued message")),
+            errorDisplayMessage(error, m) ?? m(msg("Try again.")),
+          );
+          throw new McpAppHostRefusal({ message: "The message could not be saved." });
+        }
       },
       updateModelContext: async (context) => {
         const { environmentId, input } = scope();

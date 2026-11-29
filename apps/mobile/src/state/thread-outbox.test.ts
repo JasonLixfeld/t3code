@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@t3tools/client-runtime/connection";
-import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  errorDisplayMessage,
+  isTransportConnectionErrorMessage,
+} from "@t3tools/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@t3tools/client-runtime/rpc";
 import {
   CommandId,
@@ -588,36 +591,57 @@ describe("thread outbox", () => {
     registry.dispose();
   });
 
-  it("rolls an enqueued message back out when the durable write fails", async () => {
-    const registry = AtomRegistry.make();
-    const writeCause = new Error("disk full");
-    const manager = createThreadOutboxManager({
-      registry,
-      storage: {
-        load: async () => ({ messages: [], errors: [] }),
-        write: async () => {
-          throw writeCause;
-        },
-        remove: async () => undefined,
-      },
-    });
-    const message = queuedMessage({
-      messageId: "message-1",
-      createdAt: "2026-06-08T10:00:01.000Z",
-    });
-
-    await expect(manager.enqueue(message)).rejects.toEqual(
-      new ThreadOutboxManagerError({
-        operation: "enqueue",
+  it.each([
+    [
+      "a native reason",
+      new Error("No space left on device"),
+      "Couldn't save the message on this device: No space left on device",
+    ],
+    ["a blank reason", new Error(""), "Couldn't save the message on this device."],
+    ["a non-error reason", "native failure", "Couldn't save the message on this device."],
+  ])(
+    "rolls an enqueued message back out and shows %s when the durable write fails",
+    async (_, nativeCause, displayed) => {
+      const registry = AtomRegistry.make();
+      onTestFinished(() => registry.dispose());
+      const message = queuedMessage({
+        messageId: "message-1",
+        createdAt: "2026-06-08T10:00:01.000Z",
+      });
+      const writeCause = new ThreadOutboxStorageError({
+        operation: "write",
         environmentId: message.environmentId,
         threadId: message.threadId,
         messageId: message.messageId,
-        cause: writeCause,
-      }),
-    );
-    expect(registry.get(manager.queuedMessagesByThreadKeyAtom)).toEqual({});
-    registry.dispose();
-  });
+        fileName: "message-1.json",
+        cause: nativeCause,
+      });
+      const manager = createThreadOutboxManager({
+        registry,
+        storage: {
+          load: async () => ({ messages: [], errors: [] }),
+          write: async () => {
+            throw writeCause;
+          },
+          remove: async () => undefined,
+        },
+      });
+
+      const error = await manager.enqueue(message).catch((cause: unknown) => cause);
+
+      expect(error).toEqual(
+        new ThreadOutboxManagerError({
+          operation: "enqueue",
+          environmentId: message.environmentId,
+          threadId: message.threadId,
+          messageId: message.messageId,
+          cause: writeCause,
+        }),
+      );
+      expect(registry.get(manager.queuedMessagesByThreadKeyAtom)).toEqual({});
+      expect(errorDisplayMessage(error)).toBe(displayed);
+    },
+  );
 
   it("drops the disk entry when a failed enqueue leaves no queued message behind", async () => {
     const registry = AtomRegistry.make();
