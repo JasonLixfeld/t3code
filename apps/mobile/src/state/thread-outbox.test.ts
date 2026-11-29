@@ -1,6 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@t3tools/client-runtime/connection";
-import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  errorDisplayMessage,
+  isTransportConnectionErrorMessage,
+} from "@t3tools/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@t3tools/client-runtime/rpc";
 import {
   CommandId,
@@ -617,6 +620,28 @@ describe("thread outbox", () => {
     );
     expect(registry.get(manager.queuedMessagesByThreadKeyAtom)).toEqual({});
     registry.dispose();
+  });
+
+  it("says why a failed enqueue could not save the message", async () => {
+    const { File } = await import("expo-file-system");
+    const write = vi.spyOn(File.prototype, "write").mockImplementation(() => {
+      throw new Error("No space left on device");
+    });
+    onTestFinished(() => write.mockRestore());
+    const registry = AtomRegistry.make();
+    onTestFinished(() => registry.dispose());
+    const manager = createThreadOutboxManager({ registry, storage: expoThreadOutboxStorage });
+    const message = queuedMessage({
+      messageId: "message-1",
+      createdAt: "2026-06-08T10:00:01.000Z",
+    });
+
+    const error = await manager.enqueue(message).catch((cause: unknown) => cause);
+
+    expect(error).toMatchObject({ operation: "enqueue", messageId: message.messageId });
+    expect(errorDisplayMessage(error)).toBe(
+      "Couldn't save the message on this device: No space left on device",
+    );
   });
 
   it("drops the disk entry when a failed enqueue leaves no queued message behind", async () => {

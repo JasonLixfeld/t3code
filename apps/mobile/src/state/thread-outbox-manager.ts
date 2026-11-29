@@ -1,6 +1,8 @@
+import type { MarkedText } from "@t3tools/client-runtime/errors";
 import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
+import { msg } from "gt-react-native";
 
 import {
   flattenQueuedThreadMessages,
@@ -29,6 +31,27 @@ export class ThreadOutboxManagerError extends Schema.TaggedError<ThreadOutboxMan
   override get message(): string {
     return `Thread outbox operation ${this.operation} failed for environment ${this.environmentId ?? "unknown"}, thread ${this.threadId ?? "unknown"}, message ${this.messageId ?? "unknown"}.`;
   }
+
+  get i18nMessage(): MarkedText | undefined {
+    if (this.operation !== "enqueue") return undefined;
+    const reason = innermostErrorMessage(this.cause);
+    return [
+      reason === null
+        ? msg("Couldn't save the message on this device.")
+        : msg("Couldn't save the message on this device: {reason}", { reason }),
+    ];
+  }
+}
+
+function innermostErrorMessage(error: unknown): string | null {
+  let message: string | null = null;
+  const seen = new Set<unknown>();
+  for (let current = error; current instanceof Error && !seen.has(current);) {
+    seen.add(current);
+    if (current.message.trim().length > 0) message = current.message;
+    current = current.cause;
+  }
+  return message;
 }
 
 export interface ThreadOutboxManagerOptions {
