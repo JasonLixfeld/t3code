@@ -9,7 +9,7 @@ import {
   groupQueuedThreadMessages,
   type QueuedThreadMessage,
 } from "./thread-outbox-model";
-import type { ThreadOutboxStorage } from "./thread-outbox-storage";
+import { ThreadOutboxStorageError, type ThreadOutboxStorage } from "./thread-outbox-storage";
 
 export class ThreadOutboxManagerError extends Schema.TaggedError<ThreadOutboxManagerError>()(
   "ThreadOutboxManagerError",
@@ -43,12 +43,14 @@ export class ThreadOutboxManagerError extends Schema.TaggedError<ThreadOutboxMan
   }
 }
 
+const isOutboxError = Schema.is(Schema.Union([ThreadOutboxStorageError, ThreadOutboxManagerError]));
+
 function innermostErrorMessage(error: unknown): string | null {
   let message: string | null = null;
   const seen = new Set<unknown>();
   for (let current = error; current instanceof Error && !seen.has(current);) {
     seen.add(current);
-    if (current.message.trim().length > 0) message = current.message;
+    if (!isOutboxError(current) && current.message.trim().length > 0) message = current.message;
     current = current.cause;
   }
   return message;
