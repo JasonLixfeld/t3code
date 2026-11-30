@@ -1490,7 +1490,10 @@ const make = Effect.gen(function* () {
       const { missionDefaultPrompt } = yield* settings.getSettings;
       return {
         role: "lead" as const,
-        prompt: missionPromptText(mission.missionId, mission.prompt || missionDefaultPrompt),
+        prompt: missionPromptText(
+          mission.missionId,
+          [missionDefaultPrompt, mission.prompt].filter((part) => part !== "").join("\n\n"),
+        ),
         status: missionStatusText(yield* members(mission.missionId, false)),
       };
     }).pipe(

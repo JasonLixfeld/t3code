@@ -30,7 +30,7 @@ export function MissionPromptSettings() {
       settingKeys={["missionDefaultPrompt"]}
       {...searchableSetting("mission-default-prompt")}
       description={gt(
-        "What every mission's lead thread follows on each turn, unless its mission has its own prompt.",
+        "What every mission's lead thread follows on each turn. A mission's own prompt is added after it.",
       )}
       resetAction={
         canOperate && (mixed || settings.missionDefaultPrompt !== "") ? (

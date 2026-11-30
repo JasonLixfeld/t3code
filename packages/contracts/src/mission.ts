@@ -41,7 +41,7 @@ export const Mission = Schema.Struct({
   createdAt: Schema.String,
   members: Schema.Array(MissionMember),
   /**
-   * This Mission's own prompt for its lead. Empty or absent: the lead gets the Settings default.
+   * This Mission's own prompt for its lead. The lead gets it after the Settings default.
    * A list asked for with `omitPrompts` leaves it out.
    */
   prompt: Schema.optional(Schema.String),
@@ -118,7 +118,7 @@ export const MISSION_PROMPT_MAX_LENGTH = 10_000;
 
 export const normalizeMissionPrompt = (prompt: string) => prompt.trim();
 
-/** Sets the Mission's own prompt for its lead. Empty text goes back to the Settings default. */
+/** Sets the Mission's own prompt for its lead. Empty text leaves the lead only the Settings default. */
 export const MissionSetPromptInput = Schema.Struct({
   missionId: Schema.String,
   prompt: Schema.String.check(Schema.isMaxLength(MISSION_PROMPT_MAX_LENGTH)),

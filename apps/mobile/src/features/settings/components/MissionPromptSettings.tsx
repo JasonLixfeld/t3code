@@ -72,7 +72,7 @@ export function MissionPromptSettings() {
       <SettingsSection
         title={gt("Mission prompt")}
         footer={gt(
-          "What every mission's lead thread follows on each turn, unless its mission has its own prompt.",
+          "What every mission's lead thread follows on each turn. A mission's own prompt is added after it.",
         )}
       >
         <View className="px-4 py-3">

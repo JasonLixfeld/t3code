@@ -74,7 +74,7 @@ export function MissionPromptSheet({ route }: StaticScreenProps<MissionPromptPar
       <Text className="text-sm text-foreground-muted">
         {(promptsOmitted ? read.error : null) ??
           gt(
-            'The lead of "{mission}" follows this on every turn. Leave it empty to use the default from Settings.',
+            'The lead of "{mission}" follows this on every turn, after the default from Settings.',
             { mission: mission?.name ?? "" },
           )}
       </Text>

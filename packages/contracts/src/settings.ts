@@ -1606,7 +1606,7 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  /** What every mission's lead thread is told on each turn, unless its mission has its own prompt. */
+  /** What every mission's lead thread is told on each turn, before its mission's own prompt. */
   missionDefaultPrompt: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   branchNamingMode: BranchNamingMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("static" as const)),

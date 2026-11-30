@@ -2885,7 +2885,9 @@ it.effect(
         assert.deepEqual([row?.member, row?.place, row?.ref], ["member 2", "machine 2", hostile]);
 
         yield* missions.setPrompt({ missionId: mission.missionId, prompt: "  Ship it.  " });
-        assert.deepInclude(yield* turnContextOf(lead), { prompt: `${HEADER}\n\nShip it.` });
+        assert.deepInclude(yield* turnContextOf(lead), {
+          prompt: `${HEADER}\n\nReview every pull request.\n\nShip it.`,
+        });
         assert.deepEqual(yield* missions.prompt(mission.missionId), { prompt: "Ship it." });
         yield* missions.setPrompt({ missionId: mission.missionId, prompt: "" });
         assert.deepInclude(yield* turnContextOf(lead), {
