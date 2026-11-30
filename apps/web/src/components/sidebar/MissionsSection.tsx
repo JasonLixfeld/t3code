@@ -425,7 +425,7 @@ function MissionPromptForm(props: {
         <DialogDescription>
           {(props.promptsOmitted ? read.error : null) ??
             gt(
-              'The lead of "{mission}" follows this on every turn. Leave it empty to use the default from Settings.',
+              'The lead of "{mission}" follows this on every turn, after the default from Settings.',
               { mission: listed.name },
             )}
         </DialogDescription>
