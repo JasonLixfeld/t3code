@@ -4381,7 +4381,7 @@ it.effect(
         const heard = yield* missions.joinedWithPriorWork.pipe(
           Stream.take(2),
           Stream.runCollect,
-          Effect.forkScoped,
+          Effect.forkScoped({ startImmediately: true }),
         );
         yield* missions.addMember({ missionId, member: localMember });
         yield* missions.addMember({ missionId, member: other }, lead.threadId);

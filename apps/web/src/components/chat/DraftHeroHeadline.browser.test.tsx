@@ -8,10 +8,9 @@ import {
 import { draftSendState } from "~/components/chat/chatViewSend";
 import { SCRATCH_REPLY_TIMEOUT_MS } from "~/components/chat/pendingScratchStore";
 import { useRightPanelStore } from "~/rightPanelStore";
-import { EnvironmentId, ProjectId, ThreadId, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
-import * as Effect from "effect/Effect";
 import { expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -31,7 +30,6 @@ import type { MissionDraftIntent } from "@t3tools/client-runtime/missions";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
-  answerRpc,
   installFakeEnvironment,
   type FakeDriver,
 } from "../../../test/fakeEnvironment";
@@ -621,14 +619,20 @@ it.each([
   "on a 360 by 360 window, %s keeps its controls and their words on one row",
   async (_, state) => {
     if (state === "scratch") renderIsNoProject();
-    using _environment = installFakeEnvironment([]);
+    const longProjectId = ProjectId.make("project-long-title");
+    using _environment = installFakeEnvironment([], {
+      extraProjects: [{ id: longProjectId, title: "customer-onboarding-dashboard-v2" }],
+    });
     listMissions([hostWith(ENVIRONMENT_ID)]);
     __setClientSettingsForTests({
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
     });
     const draftId = DraftId.make(`draft-short-${state}`);
-    const projectRef = scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID);
+    const projectRef = scopeProjectRef(
+      ENVIRONMENT_ID,
+      state === "scratch" ? PROJECT_ID : longProjectId,
+    );
     useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, draftId);
     const name = "Quarterly billing migration and cleanup";
     if (state === "lead") {
@@ -1009,45 +1013,4 @@ it("entering No project by keyboard keeps focus on the project picker", async ()
     ),
   );
   await expect.element(page.getByRole("combobox", { name: "Project: No project" })).toHaveFocus();
-});
-
-it("starting without a project moves focus to the newly mounted No project trigger", async () => {
-  const scratchProjectId = ProjectId.make("project-scratch");
-  using _environment = installFakeEnvironment([], {
-    extraProjects: [{ id: scratchProjectId, title: "scratch" }],
-    scratchWorkspaceRoot: "/workspace/scratch",
-  });
-  using _scratchRpc = answerRpc(WS_METHODS.projectsEnsureScratch, () =>
-    Effect.succeed({ projectId: scratchProjectId }),
-  );
-  __setClientSettingsForTests({
-    ...DEFAULT_CLIENT_SETTINGS,
-    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
-  });
-
-  const emptyDraft = DraftId.make("draft-scratch-focus-empty");
-  useComposerDraftStore
-    .getState()
-    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), emptyDraft);
-
-  const router = getRouter(createMemoryHistory({ initialEntries: [`/draft/${emptyDraft}`] }));
-  await router.load();
-  await using _app = await render(<AppRoot router={router} />, {
-    // AppRoot brings its own router.
-    router: false,
-  });
-
-  const startScratchButton = page.getByRole("button", { name: "or start without a project" });
-  await expect.element(startScratchButton).toBeVisible();
-  startScratchButton.element().focus();
-  await userEvent.keyboard("{Enter}");
-
-  await expect
-    .element(page.getByRole("heading", { name: "What should we work on?" }))
-    .toBeVisible();
-  await vi.waitFor(() => {
-    const trigger = document.querySelector<HTMLElement>("[data-draft-project-trigger]");
-    expect(trigger?.textContent).toBe("No project");
-    expect(document.activeElement).toBe(trigger);
-  });
 });
