@@ -28,6 +28,7 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { Markdown } from "../markdown/Markdown.tsx";
 import { useSafeArea } from "../../ui/safeArea.ts";
+import { projectionFeedOptions } from "./threadFeedOptions.ts";
 
 /** One feed entry, reading rows only: what needs the thread's environment is left out. */
 function LinkedThreadEntry(props: { readonly entry: ThreadFeedEntry }) {
@@ -149,8 +150,7 @@ export function LinkedThreadScreen(props?: { readonly inspector?: LinkedThreadIn
     projection === null
       ? []
       : buildThreadFeed(projection.visibleTurnItems, {
-          attempts: projection.attempts,
-          nodes: projection.nodes,
+          ...projectionFeedOptions(projection),
           cache: feedCache,
         });
   const working = projection !== null && isLinkedThreadWorking(projection);

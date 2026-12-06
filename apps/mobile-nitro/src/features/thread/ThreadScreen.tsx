@@ -99,6 +99,7 @@ import { GitOverviewScreen } from "./git/GitOverviewScreen.tsx";
 import { useThreadGitMenu } from "./git/useThreadGitMenu.ts";
 import { LinkedThreadScreen } from "./LinkedThreadScreen.tsx";
 import { ProviderSubagentBar } from "./ProviderSubagentBar.tsx";
+import { projectionFeedOptions } from "./threadFeedOptions.ts";
 import { PendingApprovalCard, PendingUserInputCard } from "./RequestCards.tsx";
 import {
   ThreadAgentsScreen,
@@ -923,7 +924,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   // The native List owns its rows outside React; the feed builder reuses its unchanged prefix.
   useEffect(() => {
     const feed = buildThreadFeed(items, {
-      ...(projection ? { attempts: projection.attempts, nodes: projection.nodes } : {}),
+      ...projectionFeedOptions(projection),
       cache: feedCache,
       resolve: m,
       locale,
