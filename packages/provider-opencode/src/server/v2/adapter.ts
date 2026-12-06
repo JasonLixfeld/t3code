@@ -5090,6 +5090,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       state: ThreadState,
       turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
     ) {
+      // OpenCode starts a native wake before T3 sees it and offers no earlier hook, so servers
+      // re-added here reach only the wake's later steps; each step reads its tools again.
       const ensured = yield* ensureTurnMcp(state, turnInput);
       if (ensured.mcp === "failed" || (ensured.mcp === "ready" && state.instructedMcp === false)) {
         yield* writeInstructions(state, turnInput, ensured).pipe(
