@@ -425,23 +425,6 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     }
   }
 
-  @Suppress("LongParameterList")
-  fun drawCodeBackgrounds(
-    canvas: Canvas,
-    row: DiffRow,
-    tokens: List<DiffToken>?,
-    codeX: Float,
-    top: Int,
-    bottom: Int,
-    lines: CodeLines,
-    style: DiffStyle
-  ) {
-    configureCodePaint(theme.text, 0, style)
-    val baseline = lines.baseline(top, bottom, textPaint)
-    drawUnspannedWordDiffRanges(canvas, row, tokens, codeX, top, bottom, lines, style)
-    search.draw(canvas, row, tokens, codeX, top, bottom, baseline, lines, style)
-  }
-
   /** Highlights word diffs; [top]..[bottom] is the row's first visual line. */
   @Suppress("LongParameterList")
   fun drawUnspannedWordDiffRanges(

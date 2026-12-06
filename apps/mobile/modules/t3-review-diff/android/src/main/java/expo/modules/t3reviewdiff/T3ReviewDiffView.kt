@@ -170,7 +170,16 @@ class T3ReviewDiffView(context: Context, appContext: AppContext) : ExpoView(cont
     if (canvasView.width <= 0 || canvasView.height <= 0) return
     verticalScroller.forceFinished(true)
     horizontalScroller.forceFinished(true)
-    val (top, bottom) = canvasView.scrollMatchIntoViewHorizontally(match) ?: return
+    val (top, bottom) = canvasView.drawing.search.findLaidOutMatch(
+      match,
+      canvasView.rows,
+      canvasView::rowTop,
+      canvasView.codeWrap,
+      canvasView.tokensByRowId,
+      canvasView.style,
+      canvasView.width,
+      canvasView.horizontalOffset(),
+    )?.also { canvasView.setHorizontalOffset(it.targetHorizontalOffset) } ?: return
     pendingMatch = null
     val header = canvasView.style.fileHeaderHeightPx.toInt()
     val viewportTop = canvasView.verticalOffset()
@@ -867,7 +876,8 @@ private class DiffCanvasView(context: Context) : View(context) {
   private var rowOffsets = intArrayOf(0)
   private var fileHeaderIndices = intArrayOf()
 
-  private var codeWrap = CodeWrapLayout.NONE
+  var codeWrap = CodeWrapLayout.NONE
+    private set
   private var verticalOffset = 0
   private var horizontalOffset = 0
 
@@ -890,7 +900,6 @@ private class DiffCanvasView(context: Context) : View(context) {
     set(value) {
       val previous = field
       field = value
-      drawing.search.tokensByRowId = value
       if (style.wordWrap) {
         // ASCII uses fixed-pitch geometry. Native layouts also carry their painted spans.
         if (codeWrap.needsTokenLayout(previous, value)) {
@@ -922,10 +931,6 @@ private class DiffCanvasView(context: Context) : View(context) {
       field = value
       invalidate()
     }
-
-  fun scrollMatchIntoViewHorizontally(match: SearchMatch) = drawing.search
-    .findLaidOutMatch(match, rows, rowOffsets, codeWrap, style, width, horizontalOffset)
-    ?.also { setHorizontalOffset(it.targetHorizontalOffset) }
 
   var theme: DiffTheme = DiffTheme.fallback("light")
     set(value) {

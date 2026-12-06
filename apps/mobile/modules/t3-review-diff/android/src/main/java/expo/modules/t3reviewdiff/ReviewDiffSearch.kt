@@ -55,9 +55,26 @@ internal fun parseSearchHighlights(value: String, dark: Boolean): SearchHighligh
   SearchHighlights(dark = dark)
 }
 
+/** Word diffs, then find matches over them, behind the row's code. */
+@Suppress("LongParameterList")
+internal fun ReviewDiffCanvasDrawing.drawCodeBackgrounds(
+  canvas: Canvas,
+  row: DiffRow,
+  tokens: List<DiffToken>?,
+  codeX: Float,
+  top: Int,
+  bottom: Int,
+  lines: CodeLines,
+  style: DiffStyle
+) {
+  configureCodePaint(theme.text, 0, style)
+  val baseline = lines.baseline(top, bottom, textPaint)
+  drawUnspannedWordDiffRanges(canvas, row, tokens, codeX, top, bottom, lines, style)
+  search.draw(canvas, row, tokens, codeX, top, bottom, baseline, lines, style)
+}
+
 internal class ReviewDiffSearchPainter(private val drawing: ReviewDiffCanvasDrawing) {
   var highlights = SearchHighlights()
-  var tokensByRowId: Map<String, List<DiffToken>> = emptyMap()
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val selectionPath = Path()
 
@@ -109,8 +126,9 @@ internal class ReviewDiffSearchPainter(private val drawing: ReviewDiffCanvasDraw
   fun findLaidOutMatch(
     match: SearchMatch,
     rows: List<DiffRow>,
-    rowOffsets: IntArray,
+    rowTop: (Int) -> Int,
     wrap: CodeWrapLayout,
+    tokensByRowId: Map<String, List<DiffToken>>,
     style: DiffStyle,
     width: Int,
     offset: Int
@@ -119,18 +137,25 @@ internal class ReviewDiffSearchPainter(private val drawing: ReviewDiffCanvasDraw
     val row = rows[index]
     val lines = wrap.lines(row)
     val line = lines.lineForOffset(match.start)
-    val top = rowOffsets[index] + lines.lineTopInRow(line)
+    val top = rowTop(index) + lines.lineTopInRow(line)
     val height = if (line == 0) lines.firstHeight(style.rowHeightPx.toInt()) else lines.height
-    val left = codeOffsetX(row, lines, match.start, style).toInt()
-    val right = codeOffsetX(row, lines, match.end, style).toInt()
+    val tokens = tokensByRowId[row.id]
+    val left = codeOffsetX(row, tokens, lines, match.start, style).toInt()
+    val right = codeOffsetX(row, tokens, lines, match.end, style).toInt()
     val codeWidth =
       width - (style.changeBarWidthPx + style.gutterWidthPx + style.codePaddingPx * 2f).toInt()
     val inView = wrap.enabled || (left >= offset && right <= offset + codeWidth)
     return SearchReveal(top, top + height, if (inView) offset else left - codeWidth / 3)
   }
 
-  private fun codeOffsetX(row: DiffRow, lines: CodeLines, offset: Int, style: DiffStyle): Float {
+  private fun codeOffsetX(
+    row: DiffRow,
+    tokens: List<DiffToken>?,
+    lines: CodeLines,
+    offset: Int,
+    style: DiffStyle
+  ): Float {
     lines.nativeLayout?.let { return it.getPrimaryHorizontal(offset.coerceIn(0, it.text.length)) }
-    return drawing.paintedCodeOffsetX(row, tokensByRowId[row.id], lines, offset, style)
+    return drawing.paintedCodeOffsetX(row, tokens, lines, offset, style)
   }
 }
