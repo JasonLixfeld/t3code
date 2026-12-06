@@ -65,9 +65,7 @@ export function DraftMissionMenu(props: {
       accessibilityLabel={props.choice.label}
       title={
         props.choice.fixed
-          ? gt(
-              "This thread leads its mission, so it cannot join another. Send it as a plain thread to undo this.",
-            )
+          ? gt`This thread leads its mission, so it cannot join another. Send it as a plain thread to undo this.`
           : undefined
       }
       actions={props.choice.options.map((option) => ({
@@ -133,8 +131,8 @@ export function DraftHeroSentence(props: {
         ) : token.kind === "project" ? (
           <Pressable
             key={token.key}
-            accessibilityHint={gt("Opens the project picker")}
-            accessibilityLabel={gt("Project: {project}", { project: props.projectLabel })}
+            accessibilityHint={gt`Opens the project picker`}
+            accessibilityLabel={gt`Project: ${{ project: props.projectLabel }}`}
             accessibilityRole="button"
             disabled={props.disabled}
             onPress={props.onChooseProject}

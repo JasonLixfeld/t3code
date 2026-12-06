@@ -77,7 +77,7 @@ export function useDraftMissionChoice(
     hosts.find((candidate) => candidate.environmentId === host)?.snapshot.missions ?? [];
   const keyOf = (host: EnvironmentId, missionId: string) => `${host}:${missionId}`;
   const items: Array<MissionItem> = [
-    { value: NO_MISSION, label: gt("None", { $context: "no mission" }) },
+    { value: NO_MISSION, label: gt({ context: "no mission" })`None` },
     ...missionOn(environmentId).map((mission) => ({
       value: keyOf(environmentId, mission.missionId),
       label: mission.name,
@@ -94,23 +94,23 @@ export function useDraftMissionChoice(
     const mission = missionOn(host).find((candidate) => candidate.missionId === missionId);
     items.push(
       mission === undefined
-        ? { value: joining, label: gt("Unavailable mission") }
+        ? { value: joining, label: gt`Unavailable mission` }
         : { value: joining, label: mission.name, host, mission },
     );
   }
   const kind = marked?.intent.kind ?? "none";
   const shown =
     marked?.intent.kind === "new"
-      ? gt("a new mission")
+      ? gt`a new mission`
       : marked?.intent.kind === "lead"
         ? marked.intent.name
         : (items.find((item) => item.value === joining) ?? items[0]!).label;
   const label =
     marked?.intent.kind === "new"
-      ? gt("New mission")
+      ? gt`New mission`
       : marked?.intent.kind === "lead"
-        ? gt("New lead for {mission}", { mission: marked.intent.name })
-        : gt("Mission: {mission}", { mission: shown });
+        ? gt`New lead for ${{ mission: marked.intent.name }}`
+        : gt`Mission: ${{ mission: shown }}`;
   const fixed = kind === "new" || kind === "lead";
   const wordFor = (text: string) => {
     const trigger = (

@@ -13,7 +13,7 @@ export function DiffFindToggle({ find }: { readonly find: DiffFind }) {
       <TooltipTrigger
         render={
           <Toggle
-            aria-label={gt("Find in diff")}
+            aria-label={gt`Find in diff`}
             variant="ghost"
             size="sm"
             pressed={find.state !== null}
@@ -24,7 +24,7 @@ export function DiffFindToggle({ find }: { readonly find: DiffFind }) {
         <SearchIcon className="size-3.5" />
       </TooltipTrigger>
       <TooltipPopup side="top">
-        {gt("Find in diff")}
+        {gt`Find in diff`}
         {shortcutLabel ? ` (${shortcutLabel})` : ""}
       </TooltipPopup>
     </Tooltip>

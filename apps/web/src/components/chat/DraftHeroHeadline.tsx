@@ -21,8 +21,14 @@ import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { moveDraftToProject } from "~/lib/moveDraftToProject";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { useScratchProject } from "~/hooks/useScratchProject";
+import { useClientSettings } from "~/hooks/useSettings";
 import { isTriagePrompt } from "@t3tools/shared/triagePrompt";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
+import {
+  groupIconFallbacks,
+  pickableProjectGroups,
+  resolveProjectDisplayTitle,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectPickerEntries,
   projectGroupsSpanEnvironments,
@@ -88,6 +94,7 @@ export function DraftHeroHeadline({
 }: DraftHeroHeadlineProps) {
   const gt = useGT();
   const projects = useProjects();
+  const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // A boolean, so typing in a draft does not re-render the hero.
@@ -156,6 +163,9 @@ export function DraftHeroHeadline({
             project.environmentId === activeProjectRef.environmentId &&
             project.id === activeProjectRef.projectId,
         ) ?? null);
+  const resolvedProjectTitle = activeProject
+    ? resolveProjectDisplayTitle(activeProject, projects, projectGroupingSettings)
+    : activeProjectTitle;
   const scratchHome = missionScratchHome(
     missionMachines,
     scratchEnvironmentId(activeProjectRef?.environmentId ?? null),
@@ -170,8 +180,8 @@ export function DraftHeroHeadline({
   const pickerItems: readonly PickerItem[] = useOrderWhileOpen(
     [
       ...menuEntries.map(({ group }) => ({ value: group.projectKey, label: group.displayName })),
-      ...(canStartScratch ? [{ value: NO_PROJECT_VALUE, label: gt("No project") }] : []),
-      { value: ADD_PROJECT_VALUE, label: gt("Add project") },
+      ...(canStartScratch ? [{ value: NO_PROJECT_VALUE, label: gt`No project` }] : []),
+      { value: ADD_PROJECT_VALUE, label: gt`Add project` },
     ],
     (item) => item.value,
     pickerOpen,
@@ -265,8 +275,8 @@ export function DraftHeroHeadline({
     if (request.signal.aborted) {
       toastManager.add({
         type: "error",
-        title: gt("Could not start without a project"),
-        description: gt("The machine did not answer in time."),
+        title: gt`Could not start without a project`,
+        description: gt`The machine did not answer in time.`,
       });
       return;
     }
@@ -282,8 +292,8 @@ export function DraftHeroHeadline({
     if (machines !== null && !machines.has(home)) {
       toastManager.add({
         type: "warning",
-        title: gt("Could not start without a project"),
-        description: gt("This draft's mission no longer allows that machine."),
+        title: gt`Could not start without a project`,
+        description: gt`This draft's mission no longer allows that machine.`,
       });
       return;
     }
@@ -292,10 +302,10 @@ export function DraftHeroHeadline({
   };
 
   const projectValue = preparingScratch
-    ? gt("No project…")
+    ? gt`No project…`
     : isScratchDraft
-      ? gt("No project")
-      : (activeProjectTitle ?? gt("Choose a project"));
+      ? gt`No project`
+      : (resolvedProjectTitle ?? gt`Choose a project`);
   const projectSelector = (
     <Combobox
       items={pickerItems}
@@ -341,7 +351,7 @@ export function DraftHeroHeadline({
                 node.focus();
               }}
               render={<InlineButton tone="picker" touchTarget="padded" />}
-              aria-label={gt("Project: {project}", { project: projectValue })}
+              aria-label={gt`Project: ${{ project: projectValue }}`}
               data-draft-project-trigger=""
               disabled={preparingScratch}
               className="pointer-events-auto min-w-0 max-w-full align-baseline"
@@ -351,8 +361,8 @@ export function DraftHeroHeadline({
           {preparingScratch ? <Spinner size="md" tone="muted" /> : null}
           <DraftProjectName value={projectValue} singleLine />
         </TooltipTrigger>
-        {activeProjectTitle && !isScratchDraft ? (
-          <TooltipPopup side="top">{activeProjectTitle}</TooltipPopup>
+        {resolvedProjectTitle && !isScratchDraft ? (
+          <TooltipPopup side="top">{resolvedProjectTitle}</TooltipPopup>
         ) : null}
       </Tooltip>
       <ComboboxPopup
@@ -361,8 +371,8 @@ export function DraftHeroHeadline({
         render={<TooltipScrollDismissArea holdPositionOnExit />}
       >
         <ComboboxSearchInput
-          aria-label={gt("Search projects")}
-          placeholder={gt("Search projects...")}
+          aria-label={gt`Search projects`}
+          placeholder={gt`Search projects...`}
           value={pickerQuery}
           onChange={(event) => setPickerQuery(event.target.value)}
           onKeyDown={(event) => {
@@ -389,7 +399,11 @@ export function DraftHeroHeadline({
                 ) : item.value === NO_PROJECT_VALUE ? (
                   <MessageSquareDashedIcon className="size-4 shrink-0" />
                 ) : entry ? (
-                  <ProjectFavicon project={entry.group} className="size-4 shrink-0" />
+                  <ProjectFavicon
+                    project={entry.group}
+                    fallbackProjects={groupIconFallbacks(entry.group.memberProjects, entry.group)}
+                    className="size-4 shrink-0"
+                  />
                 ) : null}
                 <SharedTooltipTrigger
                   render={<span className="min-w-0 flex-1 text-sm" />}
@@ -435,24 +449,23 @@ export function DraftHeroHeadline({
   const missionInSentence =
     mission !== null && mission.kind !== "none" && (isScratchDraft || activeProjectTitle !== null);
   const sentenceMission = missionInSentence ? mission.kind : "none";
-  const slots = { project: PROJECT_SLOT, mission: MISSION_SLOT };
   const sentence = isScratchDraft
     ? sentenceMission === "member"
-      ? gt("What should we work on in mission {mission}?", slots)
+      ? gt`What should we work on in mission ${{ mission: MISSION_SLOT }}?`
       : sentenceMission === "new"
-        ? gt("What should we work on in {mission}?", slots)
+        ? gt`What should we work on in ${{ mission: MISSION_SLOT }}?`
         : sentenceMission === "lead"
-          ? gt("What should we work on as the new lead for {mission}?", slots)
-          : gt("What should we work on?")
+          ? gt`What should we work on as the new lead for ${{ mission: MISSION_SLOT }}?`
+          : gt`What should we work on?`
     : activeProjectTitle === null
-      ? gt("{project} to start", slots)
+      ? gt`${{ project: PROJECT_SLOT }} to start`
       : sentenceMission === "member"
-        ? gt("What should we build in {project}, in mission {mission}?", slots)
+        ? gt`What should we build in ${{ project: PROJECT_SLOT }}, in mission ${{ mission: MISSION_SLOT }}?`
         : sentenceMission === "new"
-          ? gt("What should we build in {project}, in {mission}?", slots)
+          ? gt`What should we build in ${{ project: PROJECT_SLOT }}, in ${{ mission: MISSION_SLOT }}?`
           : sentenceMission === "lead"
-            ? gt("What should we build in {project}, as the new lead for {mission}?", slots)
-            : gt("What should we build in {project}?", slots);
+            ? gt`What should we build in ${{ project: PROJECT_SLOT }}, as the new lead for ${{ mission: MISSION_SLOT }}?`
+            : gt`What should we build in ${{ project: PROJECT_SLOT }}?`;
   const { beforeProject, beforeMission, afterMission } = splitDraftHeroSentence(sentence);
   const headingName = [
     beforeProject,

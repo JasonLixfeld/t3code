@@ -18,7 +18,7 @@ import {
   threadHasMessages,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, part, plural, T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, RotateCcwIcon, XIcon } from "lucide-react";
 import {
   parseScopedThreadKey,
@@ -259,7 +259,7 @@ export function useMissionMenu() {
           environmentId: lead.environmentId,
           input: { missionId: newMissionId(), leadThreadId: lead.threadId },
         });
-        reportFailure(gt("Could not start the mission"), result);
+        reportFailure(gt`Could not start the mission`, result);
         return result._tag === "Success" ? [lead] : [];
       }
       const target = parseMissionTarget(id);
@@ -269,9 +269,7 @@ export function useMissionMenu() {
         const claim = claimHere({ ...lead, id: lead.threadId }, hosts);
         if (options.confirm !== false && claim?.missionId === target.missionId) {
           const confirmed = await readLocalApi()?.dialogs.confirm(
-            gt('Leave the mission "{mission}"? Its lead will see that this thread left.', {
-              mission: claim.name,
-            }),
+            gt`Leave the mission "${{ mission: claim.name }}"? Its lead will see that this thread left.`,
           );
           if (confirmed !== true) return [];
         }
@@ -279,7 +277,7 @@ export function useMissionMenu() {
           environmentId: target.environmentId,
           input: { threadId: lead.threadId, missionId: target.missionId },
         });
-        reportFailure(gt("Could not leave the mission"), result);
+        reportFailure(gt`Could not leave the mission`, result);
         return result._tag === "Success" ? [lead] : [];
       }
       const snapshot = hosts.find((host) => host.environmentId === target.environmentId)?.snapshot;
@@ -300,16 +298,11 @@ export function useMissionMenu() {
       }
       if (target.action === "delete" && mission !== undefined) {
         const confirmed = await readLocalApi()?.dialogs.confirm(
-          gt(
-            'End the mission "{mission}"? Its lead and its threads stay as threads of their own.',
-            {
-              mission: mission.name,
-            },
-          ),
+          gt`End the mission "${{ mission: mission.name }}"? Its lead and its threads stay as threads of their own.`,
         );
         if (confirmed !== true) return [];
         reportFailure(
-          gt("Could not end the mission"),
+          gt`Could not end the mission`,
           await deleteMission({
             environmentId: target.environmentId,
             input: { missionId: target.missionId },
@@ -331,7 +324,7 @@ export function useMissionMenu() {
           environmentId: target.environmentId,
           input: { missionId: target.missionId, member: lead },
         });
-        reportFailure(gt("Could not leave the mission"), result);
+        reportFailure(gt`Could not leave the mission`, result);
         return result._tag === "Success" ? [lead] : [];
       }
       if (target.action !== "add") return [];
@@ -416,24 +409,21 @@ function MissionPromptForm(props: {
           environmentId: props.host,
           input: { missionId: props.mission.missionId, prompt: next },
         });
-        reportFailure(gt("Could not save the mission prompt"), result);
+        reportFailure(gt`Could not save the mission prompt`, result);
         if (result._tag === "Success") props.onClose();
       }}
     >
       <DialogHeader>
-        <DialogTitle>{gt("Mission prompt")}</DialogTitle>
+        <DialogTitle>{gt`Mission prompt`}</DialogTitle>
         <DialogDescription>
           {(props.promptsOmitted ? read.error : null) ??
-            gt(
-              'The lead of "{mission}" follows this on every turn, after the default from Settings.',
-              { mission: listed.name },
-            )}
+            gt`The lead of "${{ mission: listed.name }}" follows this on every turn, after the default from Settings.`}
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <Textarea
           name="prompt"
-          aria-label={gt("Mission prompt")}
+          aria-label={gt`Mission prompt`}
           rows={8}
           maxLength={MISSION_PROMPT_MAX_LENGTH}
           disabled={loaded === null}
@@ -443,10 +433,10 @@ function MissionPromptForm(props: {
       </DialogPanel>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={props.onClose}>
-          {gt("Cancel")}
+          {gt`Cancel`}
         </Button>
         <Button type="submit" disabled={!changed}>
-          {gt("Save")}
+          {gt`Save`}
         </Button>
       </DialogFooter>
     </form>
@@ -485,11 +475,11 @@ function MemberRow(props: {
   const [releasing, setReleasing] = useState(false);
   const deleted = props.member.state === "deleted";
   const title = deleted
-    ? gt("Lead deleted", { $context: "the thread that led a mission no longer exists" })
+    ? gt({ context: "the thread that led a mission no longer exists" })`Lead deleted`
     : (thread?.title ??
       (props.member.role === "lead"
         ? props.missionName
-        : gt("Thread on {machine}", { machine: props.machineLabel })));
+        : gt`Thread on ${{ machine: props.machineLabel }}`));
   const where =
     project === null || props.toggle !== undefined
       ? props.machineLabel
@@ -505,17 +495,15 @@ function MemberRow(props: {
   const onRelease = async () => {
     if (forgets) {
       const confirmed = await readLocalApi()?.dialogs.confirm(
-        gt(
-          "Forget this thread? Nothing is sent to its machine. If that machine comes back still holding the thread, someone there can free it with Leave mission.",
-        ),
+        gt`Forget this thread? Nothing is sent to its machine. If that machine comes back still holding the thread, someone there can free it with Leave mission.`,
       );
       if (confirmed !== true) return;
     }
     setReleasing(true);
     if (forgets || releaseRefused) {
-      reportFailure(gt("Could not forget the thread"), await forget(command));
+      reportFailure(gt`Could not forget the thread`, await forget(command));
     } else if (dismisses) {
-      reportFailure(gt("Could not leave the mission"), await release(command));
+      reportFailure(gt`Could not leave the mission`, await release(command));
     } else if (leaveId !== null) await leaveNow(leaveId);
     setReleasing(false);
   };
@@ -528,27 +516,27 @@ function MemberRow(props: {
   const { toggle } = props;
   const stateText =
     props.member.state === "release-pending"
-      ? gt("Leave pending (machine offline)")
+      ? gt`Leave pending (machine offline)`
       : props.member.state === "add-pending"
-        ? gt("Add pending (machine offline)")
+        ? gt`Add pending (machine offline)`
         : props.member.state === "add-refused"
           ? props.member.detail
           : releaseRefused
-            ? gt("Leave refused: {reason}", { reason: props.member.detail ?? "" })
+            ? gt`Leave refused: ${{ reason: props.member.detail ?? "" }}`
             : props.member.state === "offline"
-              ? gt("Last known (machine offline)")
+              ? gt`Last known (machine offline)`
               : where;
   const dismissLabel = forgets
-    ? gt("Forget")
+    ? gt`Forget`
     : dismisses || releaseRefused
-      ? gt("Dismiss")
-      : gt("Leave mission");
+      ? gt`Dismiss`
+      : gt`Leave mission`;
   const action =
     props.member.role === "member" ? (
       <span className="flex shrink-0 opacity-0 transition-opacity group-hover/mission-row:opacity-100 has-focus-visible:opacity-100">
         {releaseRefused ? (
           <MemberRowAction
-            label={gt("Retry")}
+            label={gt`Retry`}
             disabled={leaveId === null || releasing}
             onClick={() => void onRetry()}
           >
@@ -583,14 +571,8 @@ function MemberRow(props: {
             aria-expanded={toggle.expanded}
             aria-label={
               toggle.expanded
-                ? gt(
-                    "Collapse mission {mission}, {count, plural, one {{count} thread} other {{count} threads}}",
-                    { mission: title, count: toggle.memberCount },
-                  )
-                : gt(
-                    "Expand mission {mission}, {count, plural, one {{count} thread} other {{count} threads}}",
-                    { mission: title, count: toggle.memberCount },
-                  )
+                ? gt`Collapse mission ${{ mission: title }}, ${plural({ count: toggle.memberCount }, { one: part`${{ count: toggle.memberCount }} thread`, other: part`${{ count: toggle.memberCount }} threads` })}`
+                : gt`Expand mission ${{ mission: title }}, ${plural({ count: toggle.memberCount }, { one: part`${{ count: toggle.memberCount }} thread`, other: part`${{ count: toggle.memberCount }} threads` })}`
             }
             onClick={toggle.onToggle}
             className="mt-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center self-start rounded-sm text-sidebar-muted-foreground hover:text-sidebar-foreground"
@@ -697,7 +679,7 @@ function useMissingLead(props: {
     ).slice(0, LEAD_CHOICES);
     const picked = await readLocalApi()?.contextMenu.show<string>(
       candidates.length === 0
-        ? [{ id: "none", label: gt("No thread here can lead it"), disabled: true }]
+        ? [{ id: "none", label: gt`No thread here can lead it`, disabled: true }]
         : candidates.map((candidate) => ({ id: candidate.id, label: candidate.title })),
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
@@ -863,7 +845,7 @@ export function SidebarMissions(props: {
   return (
     <>
       {props.headerVisible ? (
-        <SidebarHeading>{gt("Missions", { $context: "sidebar section" })}</SidebarHeading>
+        <SidebarHeading>{gt({ context: "sidebar section" })`Missions`}</SidebarHeading>
       ) : null}
       {props.missions.map((mission, index) => {
         const expanded = missionExpandedById[mission.key] ?? true;
@@ -896,7 +878,7 @@ export function SidebarMissions(props: {
                     drop.refusal === null ? "text-primary" : "text-sidebar-muted-foreground",
                   )}
                 >
-                  {drop.refusal ?? gt("Add to mission")}
+                  {drop.refusal ?? gt`Add to mission`}
                 </li>
               )}
               {expanded && mission.members.length > 0 ? (

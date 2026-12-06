@@ -74,14 +74,14 @@ function MissionDraftWatch(props: {
     const [title, result] =
       intent.kind === "member"
         ? [
-            gt("Could not add this thread to the mission"),
+            gt`Could not add this thread to the mission`,
             await addMember({
               environmentId: intent.host,
               input: { missionId: draft.missionId, member: thread, noBrief: true },
             }),
           ]
         : [
-            gt("Could not start the mission"),
+            gt`Could not start the mission`,
             await createMission({
               environmentId: thread.environmentId,
               input: { missionId: draft.missionId, leadThreadId: thread.threadId },

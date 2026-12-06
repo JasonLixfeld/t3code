@@ -17,8 +17,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveT3McpToolId, T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import { scopedThreadKey, scopeThreadRef } from "./environment/scoped.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
@@ -159,12 +158,12 @@ export function missionBlock(
   return link.fullAccess ? null : "fenced";
 }
 
-export function blockLabel(block: MissionBlock, hostLabel: string, resolve: MFunctionType) {
+export function blockLabel(block: MissionBlock, hostLabel: string, resolve: M) {
   switch (block) {
     case "in-mission":
       return resolve(msg("In a mission"));
     case "no-link":
-      return resolve(msg("No link from {machine}", { machine: hostLabel }));
+      return resolve(msg`No link from ${{ machine: hostLabel }}`);
     case "fenced":
       return resolve(msg("Needs full-access link"));
     case "not-allowed":
@@ -179,7 +178,7 @@ export function missionRowItems(
     readonly leadGone: boolean;
     readonly canChange: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ContextMenuItem<MissionMenuId>> {
   const target = `${input.host}:${input.mission.missionId}`;
   const membersBlockingEnd = input.mission.members.filter(
@@ -238,7 +237,7 @@ export function buildMissionMenuItems(
   hosts: ReadonlyArray<MissionHost>,
   machineLabel: (environmentId: EnvironmentId) => string,
   canChangeOn: (environmentId: EnvironmentId) => boolean,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ContextMenuItem<MissionMenuId>> {
   const inMission = threads.some((thread) => claimHere(thread, hosts) !== undefined);
   const missions = hosts.flatMap((host) =>
@@ -350,15 +349,11 @@ export async function addEachToMission<T>(
 
 export function missionAddSummary(
   outcome: MissionAddOutcome<unknown>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (outcome.refused.length === 0) return null;
   return resolve(
-    msg("{added} added, {refused} refused: {reasons}", {
-      added: outcome.added.length,
-      refused: outcome.refused.length,
-      reasons: [...new Set(outcome.refused)].join(" "),
-    }),
+    msg`${{ added: outcome.added.length }} added, ${{ refused: outcome.refused.length }} refused: ${{ reasons: [...new Set(outcome.refused)].join(" ") }}`,
   );
 }
 

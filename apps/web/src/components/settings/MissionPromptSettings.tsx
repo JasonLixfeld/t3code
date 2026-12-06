@@ -29,13 +29,11 @@ export function MissionPromptSettings() {
       serverScoped
       settingKeys={["missionDefaultPrompt"]}
       {...searchableSetting("mission-default-prompt")}
-      description={gt(
-        "What every mission's lead thread follows on each turn. A mission's own prompt is added after it.",
-      )}
+      description={gt`What every mission's lead thread follows on each turn. A mission's own prompt is added after it.`}
       resetAction={
         canOperate && (mixed || settings.missionDefaultPrompt !== "") ? (
           <SettingResetButton
-            ariaLabel={gt("Reset mission prompt to default")}
+            ariaLabel={gt`Reset mission prompt to default`}
             onClick={() => updateSettings({ missionDefaultPrompt: "" })}
           />
         ) : null
@@ -44,7 +42,7 @@ export function MissionPromptSettings() {
       <div className="mt-3 max-w-2xl pb-3.5">
         <Textarea
           key={`${scopeKey}:${mixed}:${settings.missionDefaultPrompt}`}
-          aria-label={gt("Mission prompt")}
+          aria-label={gt`Mission prompt`}
           disabled={!canOperate}
           onChange={() => {
             edited.current = true;
@@ -53,8 +51,8 @@ export function MissionPromptSettings() {
           defaultValue={mixed ? "" : settings.missionDefaultPrompt}
           placeholder={
             mixed
-              ? gt("Mixed. Enter a prompt to apply to all selected targets.")
-              : gt("Check each member's work before you call the mission done.")
+              ? gt`Mixed. Enter a prompt to apply to all selected targets.`
+              : gt`Check each member's work before you call the mission done.`
           }
           onBlur={(event) => {
             const value = event.target.value.trim();

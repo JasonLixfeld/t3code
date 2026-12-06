@@ -1,7 +1,7 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import { splitSearchText } from "@t3tools/shared/paletteSearch";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT } from "gt-react-native";
+import { part as gtPart, plural, useGT } from "gt-react-native";
 import {
   type Ref,
   memo,
@@ -87,14 +87,20 @@ const ReviewFileNavigatorRow = function ReviewFileNavigatorRow(props: {
       >
         {file.path}
       </Text>
-      <View className="mt-1 flex-row gap-2">
-        <Text className="text-2xs font-t3-bold text-adaptive-emerald-700-300">
-          +{formatDiffCount(file.additions)}
-        </Text>
-        <Text className="text-2xs font-t3-bold text-adaptive-rose-700-300">
-          -{formatDiffCount(file.deletions)}
-        </Text>
-      </View>
+      {file.additions > 0 || file.deletions > 0 ? (
+        <View className="mt-1 flex-row gap-2">
+          {file.additions > 0 ? (
+            <Text className="text-2xs font-t3-bold text-adaptive-emerald-700-300">
+              +{formatDiffCount(file.additions)}
+            </Text>
+          ) : null}
+          {file.deletions > 0 ? (
+            <Text className="text-2xs font-t3-bold text-adaptive-rose-700-300">
+              −{formatDiffCount(file.deletions)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
     </PaneListItem>
   );
 };
@@ -156,9 +162,13 @@ const ReviewFindFileResult = memo(function ReviewFindFileResult(props: {
       ))}
       {hiddenLineCount > 0 ? (
         <Text className="ps-14 pt-1 text-2xs text-foreground-muted">
-          {gt("{count, plural, one {{count} more line} other {{count} more lines}}", {
-            count: hiddenLineCount,
-          })}
+          {gt`${plural(
+            { count: hiddenLineCount },
+            {
+              one: gtPart`${{ count: hiddenLineCount }} more line`,
+              other: gtPart`${{ count: hiddenLineCount }} more lines`,
+            },
+          )}`}
         </Text>
       ) : null}
     </View>
@@ -264,21 +274,25 @@ export function ReviewFileNavigator({
   const emptyMessage =
     mode === "name"
       ? shownFiles.length === 0
-        ? gt("No files match.")
+        ? gt`No files match.`
         : null
       : find.query.length === 0
-        ? gt("Type to search the changed lines.")
+        ? gt`Type to search the changed lines.`
         : find.result.files.length === 0
-          ? gt("No changed lines match.")
+          ? gt`No changed lines match.`
           : null;
 
   return (
     <SheetPane>
       <AppBar
-        title={gt("Changed files")}
-        subtitle={gt("{count, plural, one {{count} file} other {{count} files}}", {
-          count: files.length,
-        })}
+        title={gt`Changed files`}
+        subtitle={gt`${plural(
+          { count: files.length },
+          {
+            one: gtPart`${{ count: files.length }} file`,
+            other: gtPart`${{ count: files.length }} files`,
+          },
+        )}`}
         hideBottomBorder
       />
       <ScreenContent insetHorizontal>
@@ -287,22 +301,20 @@ export function ReviewFileNavigator({
             inputRef={searchInputRef}
             autoFocus={false}
             accessibilityLabel={
-              mode === "contents" ? gt("Search changed lines") : gt("Filter files by name")
+              mode === "contents" ? gt`Search changed lines` : gt`Filter files by name`
             }
-            clearAccessibilityLabel={gt("Clear search")}
-            placeholder={
-              mode === "contents" ? gt("Search changed lines") : gt("Filter by file name")
-            }
+            clearAccessibilityLabel={gt`Clear search`}
+            placeholder={mode === "contents" ? gt`Search changed lines` : gt`Filter by file name`}
             value={query}
             onChangeText={mode === "contents" ? find.onChangeQuery : setNameQuery}
           />
           <SegmentedControl
             size="compact"
             options={[
-              { value: "name", label: gt("Name", { $context: "search files by name" }) },
+              { value: "name", label: gt({ context: "search files by name" })`Name` },
               {
                 value: "contents",
-                label: gt("Contents", { $context: "search files by their changed lines" }),
+                label: gt({ context: "search files by their changed lines" })`Contents`,
               },
             ]}
             selected={mode}

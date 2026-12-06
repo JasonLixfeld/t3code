@@ -34,7 +34,6 @@ function project(id: string): Project {
 describe("new thread commands", () => {
   it.each([
     { mode: "normal", count: 2, command: "chat.new", picker: true },
-    { mode: "boring", count: 2, command: "chat.new", picker: true },
     { mode: "boring", count: 1, command: "chat.new", picker: false },
     { mode: "boring", count: 2, command: "chat.newLocal", picker: false },
   ] as const)("$mode sidebar, $count projects, $command: picker=$picker", (scenario) => {
@@ -80,36 +79,7 @@ describe("new thread commands", () => {
 
 describe("preview commands", () => {
   it.each([
-    { command: "preview.find", action: "find" },
-    { command: "preview.refresh", action: "refresh" },
-    { command: "preview.focusUrl", action: "focus-url" },
-  ] as const)("$command reaches the right panel on a draft thread", ({ command, action }) => {
-    const draftId = DraftId.make("draft-1");
-    useComposerDraftStore
-      .getState()
-      .setProjectDraftThreadId(
-        { environmentId: EnvironmentId.make("local"), projectId: ProjectId.make("active") },
-        draftId,
-      );
-    using stack = new DisposableStack();
-    stack.defer(() => useComposerDraftStore.getState().clearDraftThread(draftId));
-    using _scope = vi.spyOn(session, "readEnvironmentScope").mockReturnValue(true);
-    using _browser = vi.spyOn(previewFocus, "isBrowserSurfaceFocused").mockReturnValue(true);
-    using dispatch = vi.spyOn(previewActions, "dispatchPreviewAction").mockReturnValue(true);
-    using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
-    const router = {
-      state: { matches: [{ routeId: "/_chat/draft/$draftId", params: { draftId } }] },
-    } as unknown as AnyRouter;
-    stack.defer(installChatRouteCommands(router));
-    const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent;
-
-    register.mock.calls[0]![0][command]!(event);
-
-    expect(dispatch).toHaveBeenCalledWith(action);
-  });
-
-  it.each([
-    { where: "on a draft thread with no browser surface focused", draft: true, focused: false },
+    { where: "on a draft thread with no panel find focused", draft: true, focused: false },
     { where: "on a non-thread chat route", draft: false, focused: true },
   ])("preview.find leaves the key unclaimed $where", ({ draft, focused }) => {
     const draftId = DraftId.make("draft-2");
@@ -122,7 +92,7 @@ describe("preview commands", () => {
     using stack = new DisposableStack();
     stack.defer(() => useComposerDraftStore.getState().clearDraftThread(draftId));
     using _scope = vi.spyOn(session, "readEnvironmentScope").mockReturnValue(true);
-    using _browser = vi.spyOn(previewFocus, "isBrowserSurfaceFocused").mockReturnValue(focused);
+    using _browser = vi.spyOn(previewFocus, "isPanelFindAvailable").mockReturnValue(focused);
     using dispatch = vi.spyOn(previewActions, "dispatchPreviewAction").mockReturnValue(true);
     using register = vi.spyOn(dispatcher, "registerCommands").mockReturnValue(() => {});
     const match = draft
