@@ -1200,14 +1200,21 @@ it.effect(
       Effect.gen(function* () {
         yield* world.run(second, "s1", "failed");
         yield* joinedWithPriorWork(world, HERE, first, "joined:start");
-        const failed = "member 2 on this machine failed.";
-        let told = yield* nextText(world);
-        if (!told.includes(failed)) {
-          yield* TestClock.adjust(MissionWakes.WAKE_INTERVAL);
-          told += yield* nextText(world);
+        // The two reach the wakes through separate followers, in either order and either wake.
+        const expected = [
+          "member 1 on this machine joined with prior work (status: idle).",
+          "member 2 on this machine failed.",
+        ];
+        const wakes: Array<string> = [];
+        while (wakes.length < expected.length) {
+          if (wakes.length > 0) yield* TestClock.adjust(MissionWakes.WAKE_INTERVAL);
+          wakes.push(yield* nextText(world));
+          if (expected.every((update) => wakes.some((text) => text.includes(update)))) break;
         }
-        assert.include(told, failed);
-        assert.include(told, "member 1 on this machine joined with prior work (status: idle).");
+        assert.sameMembers(
+          expected.filter((update) => wakes.some((text) => text.includes(update))),
+          expected,
+        );
       }),
     );
   },
