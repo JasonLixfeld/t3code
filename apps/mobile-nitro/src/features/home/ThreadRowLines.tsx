@@ -57,6 +57,14 @@ const INLINE_ROW_LAYOUT = {
   alignItems: "center" as const,
   gap: 4,
 };
+// A 10pt touch margin around the small badge; the negative margins keep it where it was drawn.
+const PR_HIT_LAYOUT = {
+  marginTop: -10,
+  marginBottom: -10,
+  marginLeft: -10,
+  marginRight: -10,
+  padding: 10,
+};
 const PROVIDER_ROW_LAYOUT = {
   flexDirection: "row" as const,
   alignItems: "center" as const,
@@ -223,7 +231,13 @@ export function renderThreadRowToken(
           </Text>
         </View>
       );
-      return pr.onPress ? <Pressable onPress={pr.onPress}>{badge}</Pressable> : badge;
+      return pr.onPress ? (
+        <Pressable onPress={pr.onPress} layout={PR_HIT_LAYOUT}>
+          {badge}
+        </Pressable>
+      ) : (
+        badge
+      );
     }
     case "issues": {
       const issues = content.issues;
