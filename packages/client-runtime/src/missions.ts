@@ -613,10 +613,6 @@ function computedKeysAreSafe(code: string): boolean {
   return true;
 }
 
-/**
- * An OpenCode Code Mode script reads only when each use of the T3 namespace, directly or through
- * a `const` alias, calls a mission read, and it names no other T3 tool.
- */
 function codeModeOnlyReads(input: unknown): boolean {
   const code =
     typeof input === "object" && input !== null && "code" in input ? input.code : undefined;
@@ -640,12 +636,12 @@ function codeModeOnlyReads(input: unknown): boolean {
   let reads = 0;
   const aliases: Array<{ readonly name: string; readonly declaredAt: number }> = [];
   for (const use of code.matchAll(NAMESPACE_USE)) {
-    const [whole, declaration, alias, member, accessed] = use;
-    if (declaration !== undefined && alias !== undefined && member === undefined) {
+    const [whole, namespaceAliasDeclaration, alias, member, accessed] = use;
+    if (namespaceAliasDeclaration !== undefined && alias !== undefined && member === undefined) {
       if (!STATEMENT_END.test(code.slice(use.index + whole.length))) return false;
-      const keyword = /^(?:const|let|var)\s+/.exec(declaration)?.[0].length ?? 0;
+      const keyword = /^(?:const|let|var)\s+/.exec(namespaceAliasDeclaration)?.[0].length ?? 0;
       aliases.push({ name: alias, declaredAt: use.index + keyword });
-    } else if (declaration === undefined && accessed !== undefined) {
+    } else if (namespaceAliasDeclaration === undefined && accessed !== undefined) {
       if (!MISSION_READ_TOOLS.has(accessed)) return false;
       reads += 1;
     } else {
@@ -762,8 +758,7 @@ function quietMissionUpdateEntry(
       ordinals.get(item.runId)?.push(item.ordinal);
     }
   }
-  // A run's items have consecutive ordinals from its wake, so a gap is an item that is not loaded.
-  const fullyLoaded = (runId: RunId) => {
+  const hasContiguousLoadedOrdinals = (runId: RunId) => {
     const loaded = ordinals.get(runId) ?? [];
     const wake = loaded[0];
     return (
@@ -775,7 +770,7 @@ function quietMissionUpdateEntry(
   };
   const runIds = new Set(
     [...quiet].flatMap(([runId, isQuiet]) =>
-      isQuiet && workLoaded.has(runId) && fullyLoaded(runId) ? [runId] : [],
+      isQuiet && workLoaded.has(runId) && hasContiguousLoadedOrdinals(runId) ? [runId] : [],
     ),
   );
   const entry: QuietMissionUpdates = {

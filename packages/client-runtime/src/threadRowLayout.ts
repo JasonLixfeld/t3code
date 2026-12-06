@@ -74,8 +74,6 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The fork's card: the title and status first, then the project and machine with the badges.
-// Running subagents only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["title", "spacer", "time"],
   middle: [],
@@ -105,7 +103,6 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's two-line card: the title and status, then the project and machine with the badges. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["title:wrap", "time"],
   middle: [],

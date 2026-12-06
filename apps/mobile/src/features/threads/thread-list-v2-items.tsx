@@ -1965,7 +1965,9 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             : null
       }
       titleLeading={
-        missionToggle ? { node: missionToggle, width: metrics.projectIconSize + 8 } : undefined
+        missionToggle
+          ? { node: missionToggle, indentBelowTitle: metrics.projectIconSize + 8 }
+          : undefined
       }
       topTrailing={
         hasTopTrailing ? (
@@ -2628,8 +2630,9 @@ export function ThreadRowLines(props: {
   readonly status?: ReactNode;
   readonly topTrailing?: ReactNode;
   readonly belowTitle?: ReactNode;
-  /** Starts the title line, as a mission lead's toggle does. Lines below it indent by `width`. */
-  readonly titleLeading?: { readonly node: ReactNode; readonly width: number } | undefined;
+  readonly titleLeading?:
+    | { readonly node: ReactNode; readonly indentBelowTitle: number }
+    | undefined;
 }) {
   const { content, layout } = props;
   const { metrics } = content;
@@ -2672,7 +2675,7 @@ export function ThreadRowLines(props: {
   const showsTopTrailing = trailing !== null || Boolean(props.topTrailing);
   // Lines under the title start where the title text does.
   const titleTextInset =
-    (props.titleLeading?.width ?? 0) +
+    (props.titleLeading?.indentBelowTitle ?? 0) +
     (layout[titleLine]
       .slice(
         0,

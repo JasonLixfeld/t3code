@@ -331,7 +331,6 @@ export function ReviewFileNavigator({
           <LegendList
             renderScrollComponent={NativeScrollView}
             data={shownFiles}
-            // Rows keep their callback until extraData changes; it reads collapsed files.
             extraData={[selectedFileId, handleSelectFile]}
             keyExtractor={(file) => file.id}
             estimatedItemSize={64}

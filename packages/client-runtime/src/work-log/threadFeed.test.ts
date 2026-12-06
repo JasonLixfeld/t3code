@@ -572,7 +572,6 @@ describe("buildThreadFeed", () => {
       "message-user",
       "message-assistant",
     ]);
-    // A jump to the hidden reply ends instead of paging for a row the feed never shows.
     expect(threadFeedHidesMessage(items, "message-quiet", { runs, attempts })).toBe(true);
     expect(threadFeedHidesMessage(items, "message-assistant", { runs, attempts })).toBe(false);
   });
