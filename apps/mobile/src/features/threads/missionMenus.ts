@@ -231,7 +231,7 @@ export function missionPaletteRows(
         : [
             {
               id: child.id,
-              title: ctx.resolve(msg('Add to mission "{mission}"', { mission: child.label })),
+              title: ctx.resolve(msg`Add to mission "${{ mission: child.label }}"`),
               ...(child.detail ? { detail: child.detail } : {}),
             },
           ],

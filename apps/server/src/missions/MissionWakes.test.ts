@@ -14,6 +14,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
+import * as PubSub from "effect/PubSub";
 import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
@@ -43,10 +44,10 @@ interface Sent {
   readonly text: string;
 }
 interface Session {
-  events?: Queue.Queue<unknown>;
-  remote?: Queue.Queue<RemoteChange>;
-  leadChanges?: Queue.Queue<string>;
-  joined?: Queue.Queue<string>;
+  events?: PubSub.PubSub<unknown>;
+  remote?: PubSub.PubSub<RemoteChange>;
+  leadChanges?: PubSub.PubSub<string>;
+  joined?: PubSub.PubSub<string>;
   woke?: Queue.Queue<Sent>;
   leadReads?: Queue.Queue<ThreadId>;
   memberReads?: Queue.Queue<ThreadId>;
@@ -95,6 +96,9 @@ const makeWorld = () => {
     const shell = shells.get(id)!;
     return shell.settledAt !== null || shell.archivedAt !== null;
   };
+  const followDomainEvents = Effect.suspend(() => PubSub.subscribe(session.events!)).pipe(
+    Effect.map(Stream.fromSubscription),
+  );
   const world = {
     session,
     live,
@@ -111,14 +115,14 @@ const makeWorld = () => {
     run: (id: ThreadId, runId: string, status: string) =>
       Effect.suspend(() => {
         shells.set(id, { ...shells.get(id), status, latestRunId: runId });
-        return Queue.offer(session.events!, {
+        return PubSub.publish(session.events!, {
           type: "run.updated",
           threadId: id,
           payload: { id: runId, status },
         });
       }),
     event: (id: ThreadId, type: string, payload: Record<string, unknown>) =>
-      Effect.suspend(() => Queue.offer(session.events!, { type, threadId: id, payload })),
+      Effect.suspend(() => PubSub.publish(session.events!, { type, threadId: id, payload })),
     runThenWaitForMemberShellRead: <A>(id: ThreadId, step: Effect.Effect<A>) =>
       Effect.gen(function* () {
         yield* Queue.clear(session.memberReads!);
@@ -128,7 +132,7 @@ const makeWorld = () => {
       }),
     ask: (id: ThreadId, requestId: string, kind: string) =>
       Effect.suspend(() =>
-        Queue.offer(session.events!, {
+        PubSub.publish(session.events!, {
           type: "runtime-request.updated",
           threadId: id,
           payload: { id: requestId, kind, status: "pending" },
@@ -136,7 +140,7 @@ const makeWorld = () => {
       ),
     secretCard: (id: ThreadId, cardId: string) =>
       Effect.suspend(() =>
-        Queue.offer(session.events!, {
+        PubSub.publish(session.events!, {
           type: "turn-item.updated",
           threadId: id,
           payload: { id: cardId, type: "secret_request", status: "waiting", nodeId: "node-1" },
@@ -144,7 +148,7 @@ const makeWorld = () => {
       ),
     listed: (ref: ScopedThreadRef, detail: Partial<MemberDetail>) =>
       Effect.suspend(() =>
-        Queue.offer(session.remote!, {
+        PubSub.publish(session.remote!, {
           missionId: MISSION,
           ref,
           detail: { status: "idle", title: "", project: "", requests: [], ...detail },
@@ -163,7 +167,7 @@ const makeWorld = () => {
         const done = ifFree
           ? Option.isSome(yield* session.lock!.withPermitsIfAvailable(1)(write))
           : (yield* session.lock!.withPermits(1)(write), true);
-        if (done) yield* Queue.offer(session.leadChanges!, MISSION);
+        if (done) yield* PubSub.publish(session.leadChanges!, MISSION);
         return done;
       }).pipe(Effect.orDie),
     missions: Layer.effect(
@@ -191,11 +195,11 @@ const makeWorld = () => {
               }
               return names;
             }),
-          remoteChanges: Stream.unwrap(Effect.sync(() => Stream.fromQueue(session.remote!))),
-          leadChanges: Stream.unwrap(Effect.sync(() => Stream.fromQueue(session.leadChanges!))),
+          remoteChanges: Stream.unwrap(Effect.sync(() => Stream.fromPubSub(session.remote!))),
+          leadChanges: Stream.unwrap(Effect.sync(() => Stream.fromPubSub(session.leadChanges!))),
           joinedWithPriorWork: Stream.unwrap(
             Effect.sync(() =>
-              session.joined === undefined ? Stream.empty : Stream.fromQueue(session.joined),
+              session.joined === undefined ? Stream.empty : Stream.fromPubSub(session.joined),
             ),
           ),
           memberStatuses: () =>
@@ -271,9 +275,10 @@ const makeWorld = () => {
           }),
       }),
       Layer.mock(Orchestrator.OrchestratorV2)({
-        streamDomainEvents: Stream.unwrap(
-          Effect.sync(() => Stream.fromQueue(session.events!)),
-        ) as never,
+        // Like the real ones: a follower sees events from when it is taken, a stream from when
+        // it is first read.
+        followDomainEvents: followDomainEvents as never,
+        streamDomainEvents: Stream.unwrap(followDomainEvents) as never,
       }),
       Layer.mock(ServerEnvironment.ServerEnvironment)({ getEnvironmentId: Effect.succeed(HERE) }),
     ),
@@ -335,10 +340,10 @@ const withWakes = (
       }
     }).pipe(Effect.provide(store), Effect.orDie);
     for (const session of sessions) {
-      world.session.events = yield* Queue.unbounded<unknown>();
-      world.session.remote = yield* Queue.unbounded<RemoteChange>();
-      world.session.leadChanges = yield* Queue.unbounded<string>();
-      world.session.joined = yield* Queue.unbounded<string>();
+      world.session.events = yield* PubSub.unbounded<unknown>();
+      world.session.remote = yield* PubSub.unbounded<RemoteChange>();
+      world.session.leadChanges = yield* PubSub.unbounded<string>();
+      world.session.joined = yield* PubSub.unbounded<string>();
       world.session.woke = yield* Queue.unbounded<Sent>();
       world.session.leadReads = yield* Queue.unbounded<ThreadId>();
       world.session.memberReads = yield* Queue.unbounded<ThreadId>();
@@ -1142,7 +1147,7 @@ const joinedWithPriorWork = (
       source,
       event: "joined",
     });
-    yield* Queue.offer(world.live("joined"), MISSION);
+    yield* PubSub.publish(world.live("joined"), MISSION);
   });
 const joinedText = (line: string) => [`Mission update: ${line}`, GET_THE_BRIEF].join("\n");
 
@@ -1186,6 +1191,35 @@ it.effect(
   },
 );
 
+it.effect(
+  "a member's change and a prior-work join published as the wakes start reach the lead",
+  () => {
+    const world = makeWorld();
+    return withWakes(
+      world,
+      Effect.gen(function* () {
+        yield* world.run(second, "s1", "failed");
+        yield* joinedWithPriorWork(world, HERE, first, "joined:start");
+        // The two reach the wakes through separate followers, in either order and either wake.
+        const expected = [
+          "member 1 on this machine joined with prior work (status: idle).",
+          "member 2 on this machine failed.",
+        ];
+        const wakes: Array<string> = [];
+        while (wakes.length < expected.length) {
+          if (wakes.length > 0) yield* TestClock.adjust(MissionWakes.WAKE_INTERVAL);
+          wakes.push(yield* nextText(world));
+          if (expected.every((update) => wakes.some((text) => text.includes(update)))) break;
+        }
+        assert.sameMembers(
+          expected.filter((update) => wakes.some((text) => text.includes(update))),
+          expected,
+        );
+      }),
+    );
+  },
+);
+
 it.effect("a wake keeps the updates it leaves out for the next one, each member's newest", () => {
   const world = makeWorld();
   const update = (index: number, source: string, event: "failed" | "awaiting-input") =>
@@ -1206,7 +1240,7 @@ it.effect("a wake keeps the updates it leaves out for the next one, each member'
       for (let index = 0; index < 12; index += 1) {
         yield* update(index, `run:r${index}`, "failed");
       }
-      yield* Queue.offer(world.live("joined"), MISSION);
+      yield* PubSub.publish(world.live("joined"), MISSION);
       const text = yield* nextText(world);
       assert.lengthOf(
         text.split("\n").filter((line) => line === "- a member on this machine failed."),
@@ -1251,7 +1285,7 @@ it.effect(
           },
           true,
         );
-        yield* Queue.offer(world.live("joined"), MISSION);
+        yield* PubSub.publish(world.live("joined"), MISSION);
         assert.equal(
           yield* nextText(world),
           joinedText("member 4 on machine 2 joined with prior work (status: unknown)."),
@@ -1278,7 +1312,7 @@ it.effect.each([
         yield* TestClock.adjust(MissionWakes.WAKE_INTERVAL);
         assert.equal(world.sent.length, 0);
         world.set(lead, { [field]: null });
-        yield* Queue.offer(world.live("events"), { type: back, threadId: lead });
+        yield* PubSub.publish(world.live("events"), { type: back, threadId: lead });
         assert.equal(
           yield* nextText(world),
           joinedText("member 1 on this machine joined with prior work (status: idle)."),

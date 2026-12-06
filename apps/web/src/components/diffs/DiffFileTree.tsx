@@ -277,7 +277,7 @@ export function DiffFileTree({
             render={
               <Toggle
                 ref={searchButtonRef}
-                aria-label={gt("Search files")}
+                aria-label={gt`Search files`}
                 variant="ghost"
                 size="xs"
                 pressed={searchOpen}
@@ -287,7 +287,7 @@ export function DiffFileTree({
           >
             <SearchIcon className="size-3.5" />
           </TooltipTrigger>
-          <TooltipPopup>{gt("Search files")}</TooltipPopup>
+          <TooltipPopup>{gt`Search files`}</TooltipPopup>
         </Tooltip>
         {directoryPaths.length > 0 ? (
           <SharedTooltipTrigger
@@ -297,14 +297,14 @@ export function DiffFileTree({
                 size="icon-xs"
                 variant="ghost"
                 aria-label={
-                  allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")
+                  allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`
                 }
                 onClick={() =>
                   setAllDirectoriesExpanded(model, directoryPaths, !allDirectoriesExpanded)
                 }
               />
             }
-            label={allDirectoriesExpanded ? gt("Collapse all folders") : gt("Expand all folders")}
+            label={allDirectoriesExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
           >
             {allDirectoriesExpanded ? (
               <ChevronsDownUpIcon className="size-3.5" />
@@ -326,12 +326,8 @@ export function DiffFileTree({
                 size="sm"
                 autoFocus
                 spellCheck={false}
-                aria-label={
-                  contentsMode ? gt("Search lines in the diff") : gt("Filter files by name")
-                }
-                placeholder={
-                  contentsMode ? gt("Search lines in the diff") : gt("Filter by file name")
-                }
+                aria-label={contentsMode ? gt`Search lines in the diff` : gt`Filter files by name`}
+                placeholder={contentsMode ? gt`Search lines in the diff` : gt`Filter by file name`}
                 value={contentsMode ? (find.state?.query ?? "") : nameQuery}
                 onChange={(event) =>
                   contentsMode ? find.search(event.target.value) : setNameQuery(event.target.value)
@@ -349,7 +345,7 @@ export function DiffFileTree({
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label={gt("Close file search")}
+              aria-label={gt`Close file search`}
               onClick={closeSearch}
             >
               <XIcon className="size-3.5" />
@@ -357,7 +353,7 @@ export function DiffFileTree({
           </div>
           {find ? (
             <ToggleGroup
-              aria-label={gt("Search by")}
+              aria-label={gt`Search by`}
               value={[searchMode]}
               onValueChange={(value) => {
                 const next = value[0];

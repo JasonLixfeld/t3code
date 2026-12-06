@@ -210,10 +210,19 @@ const make = Effect.gen(function* () {
       .getThreadShell(threadId)
       .pipe(Effect.catch((error) => fail(`The thread could not be read: ${error.message}`)));
 
-  const requireThread = Effect.fn("MissionClaims.requireThread")(function* (threadId: ThreadId) {
+  /** Call under the orchestrator's thread lock, which a move also takes to start departing. */
+  const requireClaimable = Effect.fn("MissionClaims.requireClaimable")(function* (
+    threadId: ThreadId,
+  ) {
     const shell = yield* readThread(threadId);
     if (shell === null || shell.deletedAt !== null)
       return yield* fail("That thread was not found.");
+    const moving = shell.handoff?.state;
+    if (moving === "departing" || moving === "departed") {
+      return yield* fail(
+        "That thread is moving to another machine, so it cannot join or lead a mission.",
+      );
+    }
     return shell;
   });
 
@@ -227,7 +236,7 @@ const make = Effect.gen(function* () {
       const mission = yield* threadCommands.withLock(
         input.leadThreadId,
         Effect.gen(function* () {
-          yield* requireThread(input.leadThreadId);
+          yield* requireClaimable(input.leadThreadId);
           return yield* store.createMission({
             threadId: input.leadThreadId,
             missionId: input.missionId,
@@ -257,7 +266,7 @@ const make = Effect.gen(function* () {
       const mission = yield* threadCommands.withLock(
         leadThreadId,
         Effect.gen(function* () {
-          const shell = yield* requireThread(leadThreadId);
+          const shell = yield* requireClaimable(leadThreadId);
           if (!threadHasMessages(shell)) {
             return yield* fail(
               "A mission needs a lead thread with messages. Send a message first.",
@@ -351,7 +360,7 @@ const make = Effect.gen(function* () {
       const claim = yield* threadCommands.withLock(
         input.threadId,
         Effect.gen(function* () {
-          const shell = yield* requireThread(input.threadId);
+          const shell = yield* requireClaimable(input.threadId);
           if (access !== undefined) yield* access(shell);
           return yield* store.join({ ...input, owner, generation: yield* generation });
         }),

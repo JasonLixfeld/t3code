@@ -30,13 +30,19 @@ const catalogs = NodeFS.readdirSync(catalogDirectory)
   );
 const english = Object.fromEntries(catalogs)["en.json"]!;
 const count = (text: string, placeholder: string) => text.split(placeholder).length - 1;
+const renderCatalogPlaceholders = (entry: unknown) =>
+  Array.isArray(entry)
+    ? entry.map((part) => (typeof part === "string" ? part : `{${String(part[0])}}`)).join("")
+    : entry;
 
 describe("draft headline translations", () => {
   it.each(HEADLINES)("every catalog keeps the placeholders of %j once, in order", (source) => {
-    const key = Object.keys(english).find((candidate) => english[candidate] === source);
+    const key = Object.keys(english).find(
+      (candidate) => renderCatalogPlaceholders(english[candidate]) === source,
+    );
     expect(key).toBeDefined();
     for (const [file, catalog] of catalogs) {
-      const text = catalog[key!];
+      const text = renderCatalogPlaceholders(catalog[key!]);
       expect(typeof text, file).toBe("string");
       const translated = text as string;
       for (const placeholder of ["{project}", "{mission}"]) {

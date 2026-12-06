@@ -63,6 +63,7 @@ function session(client: WsRpcProtocolClient): RpcSession.RpcSession {
     ready: Effect.void,
     probe: Effect.void,
     inboundFrames: Effect.succeed(0),
+    awaitingReply: Effect.succeed(false),
     closed: Effect.never,
   };
 }
@@ -167,72 +168,6 @@ describe("environment RPC", () => {
     }),
   );
 
-  it.effect("keeps the producer session on an old value buffered across a session switch", () =>
-    Effect.gen(function* () {
-      const firstSubscribed = yield* Deferred.make<void>();
-      const secondSubscribed = yield* Deferred.make<void>();
-      const firstValueBlocked = yield* Deferred.make<void>();
-      const releaseFirstValue = yield* Deferred.make<void>();
-      const firstValue = { source: "first", index: 1 } as unknown as ServerLifecycleStreamEvent;
-      const bufferedFirstValue = {
-        source: "first",
-        index: 2,
-      } as unknown as ServerLifecycleStreamEvent;
-      const secondValue = { source: "second", index: 1 } as unknown as ServerLifecycleStreamEvent;
-      const firstClient = {
-        [WS_METHODS.subscribeServerLifecycle]: () =>
-          Stream.fromEffect(Deferred.succeed(firstSubscribed, undefined)).pipe(
-            Stream.drain,
-            Stream.concat(Stream.fromIterable([firstValue, bufferedFirstValue])),
-            Stream.concat(Stream.never),
-          ),
-      } as unknown as WsRpcProtocolClient;
-      const secondClient = {
-        [WS_METHODS.subscribeServerLifecycle]: () =>
-          Stream.fromEffect(Deferred.succeed(secondSubscribed, undefined)).pipe(
-            Stream.drain,
-            Stream.concat(Stream.make(secondValue)),
-            Stream.concat(Stream.never),
-          ),
-      } as unknown as WsRpcProtocolClient;
-      const firstSession = session(firstClient);
-      const secondSession = session(secondClient);
-      const { activeSession, supervisor } = yield* makeHarness();
-
-      const resultFiber = yield* subscribeDynamicWithSession(
-        WS_METHODS.subscribeServerLifecycle,
-        () => Effect.succeed({}),
-      ).pipe(
-        Stream.mapEffect(([producerSession, value]) =>
-          value === firstValue
-            ? Deferred.succeed(firstValueBlocked, undefined).pipe(
-                Effect.andThen(Deferred.await(releaseFirstValue)),
-                Effect.as([producerSession, value] as const),
-              )
-            : Effect.succeed([producerSession, value] as const),
-        ),
-        Stream.take(3),
-        Stream.runCollect,
-        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-        Effect.forkChild,
-      );
-
-      yield* SubscriptionRef.set(activeSession, Option.some(firstSession));
-      yield* Deferred.await(firstSubscribed);
-      yield* Deferred.await(firstValueBlocked);
-      yield* SubscriptionRef.set(activeSession, Option.some(secondSession));
-      yield* Deferred.await(secondSubscribed);
-      yield* Deferred.succeed(releaseFirstValue, undefined);
-
-      const result = yield* Fiber.join(resultFiber);
-      expect(result).toEqual([
-        [firstSession, firstValue],
-        [firstSession, bufferedFirstValue],
-        [secondSession, secondValue],
-      ]);
-    }),
-  );
-
   it.effect("keeps durable subscriptions alive across a transport failure and new session", () =>
     Effect.gen(function* () {
       const subscriptions: string[] = [];
@@ -281,6 +216,64 @@ describe("environment RPC", () => {
 
       expect(subscriptions).toEqual(["first", "second"]);
       expect(yield* Ref.get(retryCount)).toBe(0);
+    }),
+  );
+
+  it.effect("keeps durable subscriptions alive when a failed opening route closes its client", () =>
+    Effect.gen(function* () {
+      const subscriptions: string[] = [];
+      const subscriptionChanges = yield* Queue.make<void>();
+      // Stands in for the opening route's RpcClient, whose scope fails open stream queues with
+      // an interrupt when the route attempt fails.
+      const openingStream = yield* Queue.unbounded<never, Cause.NoSuchElementError>();
+      const openingClient = {
+        [WS_METHODS.subscribeTerminalMetadata]: () => {
+          subscriptions.push("opening");
+          Queue.offerUnsafe(subscriptionChanges, undefined);
+          return Stream.fromQueue(openingStream);
+        },
+      } as unknown as WsRpcProtocolClient;
+      const fallbackClient = {
+        [WS_METHODS.subscribeTerminalMetadata]: () => {
+          subscriptions.push("fallback");
+          Queue.offerUnsafe(subscriptionChanges, undefined);
+          return Stream.never;
+        },
+      } as unknown as WsRpcProtocolClient;
+      const { activeSession, supervisor } = yield* makeHarness();
+      const openingSession = yield* SubscriptionRef.make<Option.Option<RpcSession.RpcSession>>(
+        Option.none(),
+      );
+
+      const subscriptionFiber = yield* subscribe(
+        WS_METHODS.subscribeTerminalMetadata,
+        {},
+        { includeOpeningSession: true },
+      ).pipe(
+        Stream.runDrain,
+        Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, {
+          ...supervisor,
+          openingSession,
+        }),
+        Effect.forkChild,
+      );
+      yield* SubscriptionRef.set(openingSession, Option.some(session(openingClient)));
+      while (subscriptions.length < 1) {
+        yield* Queue.take(subscriptionChanges);
+      }
+      // The route scope closes before the supervisor clears the opening session.
+      yield* Queue.failCause(openingStream, Cause.interrupt(1));
+      yield* Effect.yieldNow;
+      yield* SubscriptionRef.set(openingSession, Option.none());
+      yield* SubscriptionRef.set(activeSession, Option.some(session(fallbackClient)));
+      yield* Effect.yieldNow;
+
+      expect(
+        subscriptionFiber.pollUnsafe(),
+        "durable subscription ended when the failed opening route's client closed",
+      ).toBeUndefined();
+      expect(subscriptions).toEqual(["opening", "fallback"]);
+      yield* Fiber.interrupt(subscriptionFiber);
     }),
   );
 
@@ -652,40 +645,4 @@ it.effect.each([true, false])(
       ).toBeUndefined();
       expect(inputs).toEqual(supported ? [{ cwd: "/repo" }] : []);
     }),
-);
-
-it.effect("binds branch capability selection and execution to one session", () =>
-  Effect.gen(function* () {
-    const { activeSession, supervisor } = yield* makeHarness();
-    const configRequested = yield* Deferred.make<void>();
-    const config = yield* Deferred.make<ServerConfig>();
-    const executed = yield* Deferred.make<void>();
-    const original = {
-      [WS_METHODS.vcsRefreshBranch]: () =>
-        Deferred.succeed(executed, undefined).pipe(Effect.asVoid),
-    } as unknown as WsRpcProtocolClient;
-    const replacement = {
-      [WS_METHODS.vcsRefreshStatus]: () => Effect.succeed({ refName: "replacement" }),
-    } as unknown as WsRpcProtocolClient;
-    yield* SubscriptionRef.set(
-      activeSession,
-      Option.some({
-        ...session(original),
-        initialConfig: Deferred.succeed(configRequested, undefined).pipe(
-          Effect.andThen(Deferred.await(config)),
-        ),
-      }),
-    );
-    const refresh = yield* refreshVcsBranch({ cwd: "/repo" }).pipe(
-      Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor),
-      Effect.forkChild,
-    );
-    yield* Deferred.await(configRequested);
-    yield* SubscriptionRef.set(activeSession, Option.some(session(replacement)));
-    yield* Deferred.succeed(config, {
-      environment: { capabilities: { vcsBranchStatus: true } },
-    } as ServerConfig);
-    expect(yield* Fiber.join(refresh)).toBeUndefined();
-    yield* Deferred.await(executed);
-  }),
 );

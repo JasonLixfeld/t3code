@@ -295,22 +295,14 @@ export const layer = Layer.effectDiscard(
       if (held.length > 0) yield* Queue.offer(due, missionId);
     });
 
-    for (const missionId of yield* store.missionsWithUpdates) yield* Queue.offer(due, missionId);
+    // Every follower subscribes before setup ends, and the pending work is read after that,
+    // so nothing published or committed in between is missed.
     const storeChanges = yield* PubSub.subscribe(store.changes);
-
-    yield* Queue.take(due).pipe(
-      Effect.flatMap((missionId) =>
-        missions.withLead(missionId, deliverTo).pipe(logged("A mission update was not delivered")),
-      ),
-      Effect.forever,
-      Effect.forkIn(scope),
-    );
-    const lookHere = seeLocalMembers.pipe(logged("A member that joined here was not looked at"));
-    yield* lookHere.pipe(
-      Effect.andThen(Stream.fromSubscription(storeChanges).pipe(Stream.runForEach(() => lookHere))),
-      Effect.forkIn(scope),
-    );
-    yield* engine.streamDomainEvents.pipe(
+    const followed = yield* Effect.result(engine.followDomainEvents);
+    const domainEvents = Result.isSuccess(followed)
+      ? followed.success
+      : Stream.fail(followed.failure);
+    yield* domainEvents.pipe(
       Stream.runForEach((event) =>
         onThreadEvent(event).pipe(logged("A mission member's change was not read")),
       ),
@@ -323,11 +315,25 @@ export const layer = Layer.effectDiscard(
           logged("A remote member's change was not read"),
         ),
       ),
-      Effect.forkIn(scope),
+      Effect.forkIn(scope, { startImmediately: true }),
     );
     yield* missions.leadChanges.pipe(
       Stream.merge(missions.joinedWithPriorWork),
       Stream.runForEach((missionId) => Queue.offer(due, missionId)),
+      Effect.forkIn(scope, { startImmediately: true }),
+    );
+
+    for (const missionId of yield* store.missionsWithUpdates) yield* Queue.offer(due, missionId);
+    yield* Queue.take(due).pipe(
+      Effect.flatMap((missionId) =>
+        missions.withLead(missionId, deliverTo).pipe(logged("A mission update was not delivered")),
+      ),
+      Effect.forever,
+      Effect.forkIn(scope),
+    );
+    const lookHere = seeLocalMembers.pipe(logged("A member that joined here was not looked at"));
+    yield* lookHere.pipe(
+      Effect.andThen(Stream.fromSubscription(storeChanges).pipe(Stream.runForEach(() => lookHere))),
       Effect.forkIn(scope),
     );
   }),

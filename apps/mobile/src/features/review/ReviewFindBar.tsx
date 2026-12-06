@@ -42,20 +42,17 @@ export function ReviewFindBar(props: {
     props.query.length === 0
       ? null
       : total === 0 || props.activeIndex === null
-        ? gt("No results", { $context: "find in diff counter" })
-        : gt("{current} of {total}", {
-            current: props.activeIndex + 1,
-            total,
-          });
+        ? gt({ context: "find in diff counter" })`No results`
+        : gt`${{ current: props.activeIndex + 1 }} of ${{ total }}`;
   return (
     <ContentBand>
       <View className="flex-row items-center gap-1">
         <SearchField
           inputRef={inputRef}
           autoFocus={false}
-          accessibilityLabel={gt("Find in diff")}
-          clearAccessibilityLabel={gt("Clear search")}
-          placeholder={gt("Find in diff")}
+          accessibilityLabel={gt`Find in diff`}
+          clearAccessibilityLabel={gt`Clear search`}
+          placeholder={gt`Find in diff`}
           value={props.query}
           onChangeText={props.onChangeQuery}
           onSubmitEditing={() => props.onStep(1)}
@@ -66,18 +63,18 @@ export function ReviewFindBar(props: {
           </Text>
         )}
         <IconButton
-          accessibilityLabel={gt("Previous match")}
+          accessibilityLabel={gt`Previous match`}
           icon="chevron.up"
           disabled={total === 0 || props.resultIsStale}
           onPress={() => props.onStep(-1)}
         />
         <IconButton
-          accessibilityLabel={gt("Next match")}
+          accessibilityLabel={gt`Next match`}
           icon="chevron.down"
           disabled={total === 0 || props.resultIsStale}
           onPress={() => props.onStep(1)}
         />
-        <IconButton accessibilityLabel={gt("Close find")} icon="xmark" onPress={props.onClose} />
+        <IconButton accessibilityLabel={gt`Close find`} icon="xmark" onPress={props.onClose} />
       </View>
       {props.partial ? <ReviewFindPartialHint /> : null}
     </ContentBand>

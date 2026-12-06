@@ -1,5 +1,5 @@
 import { splitSearchText } from "@t3tools/shared/paletteSearch";
-import { T, useGT } from "gt-react";
+import { part, plural, T, useGT } from "gt-react";
 import { useState } from "react";
 
 import { resolveFileDiffPath } from "~/lib/diffRendering";
@@ -128,9 +128,7 @@ export function DiffFindResults({ find }: { readonly find: DiffFind }) {
                   })
                 }
               >
-                {gt("{count, plural, one {{count} more line} other {{count} more lines}}", {
-                  count: hiddenLineCount,
-                })}
+                {gt`${plural({ count: hiddenLineCount }, { one: part`${{ count: hiddenLineCount }} more line`, other: part`${{ count: hiddenLineCount }} more lines` })}`}
               </button>
             ) : null}
           </section>

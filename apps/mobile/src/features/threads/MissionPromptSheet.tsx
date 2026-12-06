@@ -52,19 +52,19 @@ export function MissionPromptSheet({ route }: StaticScreenProps<MissionPromptPar
     const result = await setPrompt({ environmentId, input: { missionId, prompt: form.next } });
     inFlight.current = false;
     setBusy(false);
-    reportMissionFailure(gt("Could not save the mission prompt"), result);
+    reportMissionFailure(gt`Could not save the mission prompt`, result);
     if (result._tag === "Success") navigation.goBack();
   };
   return (
     <PullRequestSheetContent
       busy={busy}
-      title={gt("Mission prompt")}
+      title={gt`Mission prompt`}
       subtitle={mission?.name ?? ""}
       footer={
         <Button
           fullWidth
           tone="contrast"
-          label={busy ? gt("Saving…") : gt("Save")}
+          label={busy ? gt`Saving…` : gt`Save`}
           loading={busy}
           disabled={!form.changed}
           onPress={() => void save()}
@@ -73,16 +73,13 @@ export function MissionPromptSheet({ route }: StaticScreenProps<MissionPromptPar
     >
       <Text className="text-sm text-foreground-muted">
         {(promptsOmitted ? read.error : null) ??
-          gt(
-            'The lead of "{mission}" follows this on every turn, after the default from Settings.',
-            { mission: mission?.name ?? "" },
-          )}
+          gt`The lead of "${{ mission: mission?.name ?? "" }}" follows this on every turn, after the default from Settings.`}
       </Text>
       <TextInput
         multiline
         editable={!busy && form.editable}
         autoFocus
-        accessibilityLabel={gt("Mission prompt")}
+        accessibilityLabel={gt`Mission prompt`}
         placeholderTextColorClassName="accent-foreground-muted"
         maxLength={MISSION_PROMPT_MAX_LENGTH}
         value={form.value}

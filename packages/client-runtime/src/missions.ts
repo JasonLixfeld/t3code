@@ -17,8 +17,7 @@ import {
 } from "@t3tools/contracts";
 import { resolveT3McpToolId, T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import * as SecureRandom from "effect/crypto/SecureRandom";
-import { mFallback, msg } from "gt-i18n";
-import type { MFunctionType } from "gt-i18n/types";
+import { mFallback, msg, type M } from "gt-i18n";
 
 import { scopedThreadKey, scopeThreadRef } from "./environment/scoped.ts";
 import type { EnvironmentThreadShell } from "./state/models.ts";
@@ -159,12 +158,12 @@ export function missionBlock(
   return link.fullAccess ? null : "fenced";
 }
 
-export function blockLabel(block: MissionBlock, hostLabel: string, resolve: MFunctionType) {
+export function blockLabel(block: MissionBlock, hostLabel: string, resolve: M) {
   switch (block) {
     case "in-mission":
       return resolve(msg("In a mission"));
     case "no-link":
-      return resolve(msg("No link from {machine}", { machine: hostLabel }));
+      return resolve(msg`No link from ${{ machine: hostLabel }}`);
     case "fenced":
       return resolve(msg("Needs full-access link"));
     case "not-allowed":
@@ -179,7 +178,7 @@ export function missionRowItems(
     readonly leadGone: boolean;
     readonly canChange: boolean;
   },
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ContextMenuItem<MissionMenuId>> {
   const target = `${input.host}:${input.mission.missionId}`;
   const membersBlockingEnd = input.mission.members.filter(
@@ -238,7 +237,7 @@ export function buildMissionMenuItems(
   hosts: ReadonlyArray<MissionHost>,
   machineLabel: (environmentId: EnvironmentId) => string,
   canChangeOn: (environmentId: EnvironmentId) => boolean,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): ReadonlyArray<ContextMenuItem<MissionMenuId>> {
   const inMission = threads.some((thread) => claimHere(thread, hosts) !== undefined);
   const missions = hosts.flatMap((host) =>
@@ -350,15 +349,11 @@ export async function addEachToMission<T>(
 
 export function missionAddSummary(
   outcome: MissionAddOutcome<unknown>,
-  resolve: MFunctionType = mFallback,
+  resolve: M = mFallback,
 ): string | null {
   if (outcome.refused.length === 0) return null;
   return resolve(
-    msg("{added} added, {refused} refused: {reasons}", {
-      added: outcome.added.length,
-      refused: outcome.refused.length,
-      reasons: [...new Set(outcome.refused)].join(" "),
-    }),
+    msg`${{ added: outcome.added.length }} added, ${{ refused: outcome.refused.length }} refused: ${{ reasons: [...new Set(outcome.refused)].join(" ") }}`,
   );
 }
 
@@ -618,10 +613,6 @@ function computedKeysAreSafe(code: string): boolean {
   return true;
 }
 
-/**
- * An OpenCode Code Mode script reads only when each use of the T3 namespace, directly or through
- * a `const` alias, calls a mission read, and it names no other T3 tool.
- */
 function codeModeOnlyReads(input: unknown): boolean {
   const code =
     typeof input === "object" && input !== null && "code" in input ? input.code : undefined;
@@ -645,12 +636,12 @@ function codeModeOnlyReads(input: unknown): boolean {
   let reads = 0;
   const aliases: Array<{ readonly name: string; readonly declaredAt: number }> = [];
   for (const use of code.matchAll(NAMESPACE_USE)) {
-    const [whole, declaration, alias, member, accessed] = use;
-    if (declaration !== undefined && alias !== undefined && member === undefined) {
+    const [whole, namespaceAliasDeclaration, alias, member, accessed] = use;
+    if (namespaceAliasDeclaration !== undefined && alias !== undefined && member === undefined) {
       if (!STATEMENT_END.test(code.slice(use.index + whole.length))) return false;
-      const keyword = /^(?:const|let|var)\s+/.exec(declaration)?.[0].length ?? 0;
+      const keyword = /^(?:const|let|var)\s+/.exec(namespaceAliasDeclaration)?.[0].length ?? 0;
       aliases.push({ name: alias, declaredAt: use.index + keyword });
-    } else if (declaration === undefined && accessed !== undefined) {
+    } else if (namespaceAliasDeclaration === undefined && accessed !== undefined) {
       if (!MISSION_READ_TOOLS.has(accessed)) return false;
       reads += 1;
     } else {
@@ -767,8 +758,7 @@ function quietMissionUpdateEntry(
       ordinals.get(item.runId)?.push(item.ordinal);
     }
   }
-  // A run's items have consecutive ordinals from its wake, so a gap is an item that is not loaded.
-  const fullyLoaded = (runId: RunId) => {
+  const hasContiguousLoadedOrdinals = (runId: RunId) => {
     const loaded = ordinals.get(runId) ?? [];
     const wake = loaded[0];
     return (
@@ -780,7 +770,7 @@ function quietMissionUpdateEntry(
   };
   const runIds = new Set(
     [...quiet].flatMap(([runId, isQuiet]) =>
-      isQuiet && workLoaded.has(runId) && fullyLoaded(runId) ? [runId] : [],
+      isQuiet && workLoaded.has(runId) && hasContiguousLoadedOrdinals(runId) ? [runId] : [],
     ),
   );
   const entry: QuietMissionUpdates = {

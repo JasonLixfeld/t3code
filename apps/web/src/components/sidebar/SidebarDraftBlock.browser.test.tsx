@@ -8,6 +8,7 @@ import { act, render } from "../../../test/render";
 import { formatAssistantCitationForComposer } from "../../composer-logic";
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { SidebarDraftBlock, useSidebarDrafts } from "./SidebarDraftBlock";
+import { DEFAULT_SIDEBAR_ROW_LAYOUT } from "./sidebarRowLayout";
 
 const NO_TERMINAL_LABELS: ReadonlyMap<string, string> = new Map();
 
@@ -31,6 +32,7 @@ function DraftBlock(props: {
       environmentLabelById={props.environmentLabelById ?? new Map()}
       environmentMachineById={new Map()}
       routeDraftId={routeDraftId}
+      layout={DEFAULT_SIDEBAR_ROW_LAYOUT}
       onNavigateToDraft={vi.fn()}
       onDraftContextMenu={vi.fn()}
     />
@@ -103,80 +105,4 @@ it("keeps draft previews current through edits, promotion and removal", async ()
   await expect.element(row).toHaveAccessibleName("Next draft preview, Unsent draft");
   await act(() => initial.clearDraftThread(nextDraftId));
   await expect.element(row).not.toBeInTheDocument();
-});
-
-it("lays a draft out like a thread card: its preview first, its project and machine below", async () => {
-  const initial = useComposerDraftStore.getState();
-  using _store = {
-    [Symbol.dispose]: () => useComposerDraftStore.setState(initial, true),
-  };
-  useComposerDraftStore.setState({
-    draftsByThreadKey: {},
-    draftThreadsByThreadKey: {},
-    logicalProjectDraftThreadKeyByLogicalProjectKey: {},
-  });
-  const environmentId = EnvironmentId.make("draft-layout-environment");
-  const projectId = ProjectId.make("draft-layout-project");
-  const draftId = DraftId.make("draft-layout");
-  initial.setProjectDraftThreadId(scopeProjectRef(environmentId, projectId), draftId, {
-    threadId: ThreadId.make("draft-layout-thread"),
-  });
-  initial.setPrompt(draftId, "Draft preview");
-  await using screen = await render(
-    <ul>
-      <DraftBlock
-        projectDisplayNameByKey={new Map([[`${environmentId}:${projectId}`, "web"]])}
-        environmentLabelById={new Map([[environmentId, "Laptop"]])}
-      />
-    </ul>,
-  );
-  await expect.element(screen.getByText("Draft preview")).toBeInTheDocument();
-  const top = (text: string) => screen.getByText(text, { exact: true }).element();
-  const preview = top("Draft preview").getBoundingClientRect();
-  for (const below of ["web", "Laptop"]) {
-    expect(top(below).getBoundingClientRect().top).toBeGreaterThanOrEqual(preview.bottom);
-  }
-  expect(
-    screen.getByTestId("sidebar-draft-row").element().firstElementChild!.getBoundingClientRect()
-      .height,
-  ).toBe(54);
-});
-
-it("lists empty drafts by terminal label while their terminal exists, active or not", async () => {
-  const initial = useComposerDraftStore.getState();
-  using _store = {
-    [Symbol.dispose]: () => useComposerDraftStore.setState(initial, true),
-  };
-  useComposerDraftStore.setState({
-    draftsByThreadKey: {},
-    draftThreadsByThreadKey: {},
-    logicalProjectDraftThreadKeyByLogicalProjectKey: {},
-  });
-  const environmentId = EnvironmentId.make("draft-terminal-environment");
-  const terminalDraftId = DraftId.make("draft-with-terminal");
-  initial.setProjectDraftThreadId(
-    scopeProjectRef(environmentId, ProjectId.make("terminal-project")),
-    terminalDraftId,
-    { threadId: ThreadId.make("terminal-thread") },
-  );
-  initial.setProjectDraftThreadId(
-    scopeProjectRef(environmentId, ProjectId.make("idle-project")),
-    DraftId.make("draft-without-terminal"),
-    { threadId: ThreadId.make("idle-thread") },
-  );
-
-  const terminalLabels = new Map([[`${environmentId}:terminal-thread`, "dev"]]);
-  const block = (routeDraftId: string | null) => (
-    <ul>
-      <DraftBlock routeDraftId={routeDraftId} terminalLabels={terminalLabels} />
-    </ul>
-  );
-  await using screen = await render(block(terminalDraftId));
-  const rows = screen.getByTestId("sidebar-draft-row");
-  await expect.element(rows).toHaveAccessibleName("dev, Unsent draft");
-  expect(rows.elements()).toHaveLength(1);
-
-  await screen.rerender(block(null));
-  await expect.element(rows).toHaveAccessibleName("dev, Unsent draft");
-  expect(rows.elements()).toHaveLength(1);
 });

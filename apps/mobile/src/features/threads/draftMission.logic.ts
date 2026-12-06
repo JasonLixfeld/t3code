@@ -51,7 +51,7 @@ export function draftMissionChoice(
       label:
         intent.kind === "new"
           ? resolve(msg("New mission"))
-          : resolve(msg("New lead for {mission}", { mission: intent.name })),
+          : resolve(msg`New lead for ${{ mission: intent.name }}`),
       selected: null,
       fixed: true,
       options: [
@@ -75,7 +75,7 @@ export function draftMissionChoice(
   const options: Array<DraftMissionOption> = [
     {
       id: NO_MISSION,
-      label: resolve(msg("None", { $context: "no mission" })),
+      label: resolve(msg({ context: "no mission" })`None`),
       disabled: false,
       intent: null,
     },
@@ -105,7 +105,7 @@ export function draftMissionChoice(
     label:
       intent === undefined
         ? resolve(msg("Add to a mission"))
-        : resolve(msg("Mission: {mission}", { mission: word })),
+        : resolve(msg`Mission: ${{ mission: word }}`),
     selected: joining,
     fixed: false,
     options,
@@ -145,18 +145,23 @@ export function draftHeroTokens(
   input: { readonly scratch: boolean; readonly mission: Exclude<DraftMissionKind, "none"> },
   resolve: MessageResolver,
 ): ReadonlyArray<DraftHeroToken> {
-  const slots = { project: PROJECT_SLOT, mission: MISSION_SLOT };
   const sentence = input.scratch
     ? input.mission === "member"
-      ? resolve(msg("What should we work on in mission {mission}?", slots))
+      ? resolve(msg`What should we work on in mission ${{ mission: MISSION_SLOT }}?`)
       : input.mission === "new"
-        ? resolve(msg("What should we work on in {mission}?", slots))
-        : resolve(msg("What should we work on as the new lead for {mission}?", slots))
+        ? resolve(msg`What should we work on in ${{ mission: MISSION_SLOT }}?`)
+        : resolve(msg`What should we work on as the new lead for ${{ mission: MISSION_SLOT }}?`)
     : input.mission === "member"
-      ? resolve(msg("What should we build in {project}, in mission {mission}?", slots))
+      ? resolve(
+          msg`What should we build in ${{ project: PROJECT_SLOT }}, in mission ${{ mission: MISSION_SLOT }}?`,
+        )
       : input.mission === "new"
-        ? resolve(msg("What should we build in {project}, in {mission}?", slots))
-        : resolve(msg("What should we build in {project}, as the new lead for {mission}?", slots));
+        ? resolve(
+            msg`What should we build in ${{ project: PROJECT_SLOT }}, in ${{ mission: MISSION_SLOT }}?`,
+          )
+        : resolve(
+            msg`What should we build in ${{ project: PROJECT_SLOT }}, as the new lead for ${{ mission: MISSION_SLOT }}?`,
+          );
   const { beforeProject, beforeMission, afterMission } = splitDraftHeroSentence(sentence);
   const asText = (text: string) =>
     words(text).map((word) => ({ kind: "text" as const, text: word }));

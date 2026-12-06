@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ThreadId } from "@t3tools/contracts";
+import { type MissionError, ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -17,7 +17,7 @@ import * as Project from "../project/ProjectService.ts";
 import { MemberWorkspaces } from "./MemberWorkspaces.ts";
 import * as MissionClaims from "./MissionClaims.ts";
 import * as MissionStore from "./MissionStore.ts";
-import type { MissionClaim } from "./MissionStore.ts";
+import type { MissionClaim, MissionRecord } from "./MissionStore.ts";
 
 const threadId = ThreadId.make("thread:member");
 
@@ -27,6 +27,7 @@ interface Machine {
   refuses: (tag: string) => boolean;
   onRead: Effect.Effect<void>;
   readFails: boolean;
+  handoff: unknown;
   readonly written: Queue.Queue<string>;
   readonly threadCommands: ThreadCommandExecutor.ThreadCommandExecutor["Service"];
   readonly events: Array<string>;
@@ -45,6 +46,7 @@ const onMachine = <A, E>(
       refuses: () => false,
       onRead: Effect.void,
       readFails: false,
+      handoff: undefined,
       written: yield* Queue.unbounded<string>(),
       threadCommands: yield* ThreadCommandExecutor.make,
       events: [],
@@ -62,7 +64,7 @@ const onMachine = <A, E>(
             Effect.sync(
               () =>
                 (id === threadId
-                  ? { id, deletedAt: null, tags: [...machine.tags] }
+                  ? { id, deletedAt: null, tags: [...machine.tags], handoff: machine.handoff }
                   : null) as never,
             ),
           ),
@@ -128,6 +130,36 @@ it.effect("two leads joining one thread at once leave it in exactly one mission"
       );
       assert.deepEqual([a!._tag, b!._tag].sort(), ["Failure", "Success"]);
       assert.equal(machine.tags.length, 1);
+    }),
+  ),
+);
+
+it.effect.each([
+  ["departing", "join"],
+  ["departing", "lead"],
+  ["departed", "join"],
+  ["departed", "lead"],
+] as const)("a thread %s to another machine cannot %s a mission", ([state, how]) =>
+  onMachine((claims, machine) =>
+    Effect.gen(function* () {
+      machine.handoff = {
+        state,
+        handoffId: "handoff-1",
+        environmentId: "laptop",
+        label: "Laptop",
+        ...(state === "departed" ? { threadId } : {}),
+      };
+      const claim: Effect.Effect<MissionClaim | MissionRecord | "intent-spent", MissionError> =
+        how === "join"
+          ? claims.join("link:a", join("aaaa"))
+          : claims.create("link:a", { missionId: "aaaa", name: "AAAA", leadThreadId: threadId });
+      const error = yield* Effect.flip(claim);
+      assert.equal(
+        error.message,
+        "That thread is moving to another machine, so it cannot join or lead a mission.",
+      );
+      assert.deepEqual(yield* claims.list("link:a"), []);
+      assert.deepEqual(machine.tags, []);
     }),
   ),
 );

@@ -38,7 +38,7 @@ export class ThreadOutboxManagerError extends Schema.TaggedError<ThreadOutboxMan
     return [
       reason === null
         ? msg("Couldn't save the message on this device.")
-        : msg("Couldn't save the message on this device: {reason}", { reason }),
+        : msg`Couldn't save the message on this device: ${{ reason }}`,
     ];
   }
 }

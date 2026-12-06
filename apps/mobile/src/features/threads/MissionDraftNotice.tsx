@@ -15,15 +15,15 @@ export function MissionDraftNotice(props: { readonly thread: ScopedThreadRef }) 
   const failed = draft.step === "failed";
   const message = failed
     ? intent.kind === "new"
-      ? gt("Could not start the mission")
+      ? gt`Could not start the mission`
       : intent.kind === "member"
-        ? gt("Could not add this thread to the mission")
-        : gt("Could not make this thread the lead")
+        ? gt`Could not add this thread to the mission`
+        : gt`Could not make this thread the lead`
     : intent.kind === "new"
-      ? gt("Sending starts a new mission led by this thread")
+      ? gt`Sending starts a new mission led by this thread`
       : intent.kind === "member"
-        ? gt('Sending adds this thread to "{mission}"', { mission: intent.name })
-        : gt('Sending makes this thread the lead of "{mission}"', { mission: intent.name });
+        ? gt`Sending adds this thread to "${{ mission: intent.name }}"`
+        : gt`Sending makes this thread the lead of "${{ mission: intent.name }}"`;
   return (
     <View className="px-4 pb-3">
       <Notice
@@ -35,7 +35,7 @@ export function MissionDraftNotice(props: { readonly thread: ScopedThreadRef }) 
           ? {}
           : {
               onDismiss: () => clearMissionDraftIf(props.thread, draft),
-              dismissLabel: failed ? gt("Dismiss") : gt("Send as a plain thread"),
+              dismissLabel: failed ? gt`Dismiss` : gt`Send as a plain thread`,
             })}
       />
     </View>

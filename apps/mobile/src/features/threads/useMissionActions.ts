@@ -230,7 +230,7 @@ export function useMissionActions(openPrompt?: OpenMissionPrompt) {
     if (target === null) return;
     if (target.action === "release") {
       reportMissionFailure(
-        gt("Could not leave the mission"),
+        gt`Could not leave the mission`,
         await release({
           environmentId: target.environmentId,
           input: { missionId: target.missionId, member: thread },
@@ -243,16 +243,14 @@ export function useMissionActions(openPrompt?: OpenMissionPrompt) {
       confirm &&
       claim?.missionId === target.missionId &&
       !(await confirmed({
-        title: gt('Leave the mission "{mission}"? Its lead will see that this thread left.', {
-          mission: claim.name,
-        }),
-        confirmText: gt("Leave mission"),
+        title: gt`Leave the mission "${{ mission: claim.name }}"? Its lead will see that this thread left.`,
+        confirmText: gt`Leave mission`,
       }))
     ) {
       return;
     }
     reportMissionFailure(
-      gt("Could not leave the mission"),
+      gt`Could not leave the mission`,
       await leave({
         environmentId: target.environmentId,
         input: { threadId: thread.threadId, missionId: target.missionId },
@@ -277,7 +275,7 @@ export function useMissionActions(openPrompt?: OpenMissionPrompt) {
         return;
       }
       reportMissionFailure(
-        gt("Could not start the mission"),
+        gt`Could not start the mission`,
         await create({
           environmentId: thread.environmentId,
           input: { missionId: newMissionId(), leadThreadId: thread.threadId },
@@ -315,19 +313,17 @@ export function useMissionActions(openPrompt?: OpenMissionPrompt) {
         if (
           place.member.state !== "release-refused" &&
           !(await confirmed({
-            title: gt(
-              "Forget this thread? Nothing is sent to its machine. If that machine comes back still holding the thread, someone there can free it with Leave mission.",
-            ),
-            confirmText: gt("Forget"),
+            title: gt`Forget this thread? Nothing is sent to its machine. If that machine comes back still holding the thread, someone there can free it with Leave mission.`,
+            confirmText: gt`Forget`,
           }))
         ) {
           return;
         }
-        reportMissionFailure(gt("Could not forget the thread"), await forget(command));
+        reportMissionFailure(gt`Could not forget the thread`, await forget(command));
         return;
       }
       if (id === MISSION_MEMBER_RELEASE) {
-        reportMissionFailure(gt("Could not leave the mission"), await release(command));
+        reportMissionFailure(gt`Could not leave the mission`, await release(command));
         return;
       }
       const lead = missionLeadPick(id);
@@ -369,17 +365,14 @@ export function useMissionActions(openPrompt?: OpenMissionPrompt) {
         if (
           mission === undefined ||
           !(await confirmed({
-            title: gt(
-              'End the mission "{mission}"? Its lead and its threads stay as threads of their own.',
-              { mission: mission.name },
-            ),
-            confirmText: gt("End mission"),
+            title: gt`End the mission "${{ mission: mission.name }}"? Its lead and its threads stay as threads of their own.`,
+            confirmText: gt`End mission`,
           }))
         ) {
           return;
         }
         reportMissionFailure(
-          gt("Could not end the mission"),
+          gt`Could not end the mission`,
           await deleteMission({
             environmentId: target.environmentId,
             input: { missionId: target.missionId },

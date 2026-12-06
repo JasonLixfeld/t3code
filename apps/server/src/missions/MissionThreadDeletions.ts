@@ -75,7 +75,11 @@ export const layer = Layer.effectDiscard(
     const engine = yield* Orchestrator.OrchestratorV2;
     const here = yield* (yield* ServerEnvironment.ServerEnvironment).getEnvironmentId;
     const missions = yield* Missions.Missions;
-    yield* followMemberThreads(engine.streamDomainEvents, here, missions.listStale).pipe(
+    // Taken here, so a thread change committed before the follower runs is still seen.
+    const events = yield* engine.followDomainEvents.pipe(
+      Effect.catch((error) => Effect.succeed(Stream.fail(error))),
+    );
+    yield* followMemberThreads(events, here, missions.listStale).pipe(
       Effect.catchCause((cause) =>
         Effect.logWarning("Missions stopped following their member threads", cause),
       ),

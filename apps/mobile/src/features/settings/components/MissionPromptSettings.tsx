@@ -70,23 +70,21 @@ export function MissionPromptSettings() {
   return (
     <View className="gap-3">
       <SettingsSection
-        title={gt("Mission prompt")}
-        footer={gt(
-          "What every mission's lead thread follows on each turn. A mission's own prompt is added after it.",
-        )}
+        title={gt`Mission prompt`}
+        footer={gt`What every mission's lead thread follows on each turn. A mission's own prompt is added after it.`}
       >
         <View className="px-4 py-3">
           <AppTextInput
             key={generation}
-            accessibilityLabel={gt("Mission prompt")}
+            accessibilityLabel={gt`Mission prompt`}
             onChangeText={(text) => {
               draft.current = { text, generation };
             }}
             defaultValue={saved ?? ""}
             placeholder={
               saved === null
-                ? gt("Mixed. Enter a prompt to apply to all selected targets.")
-                : gt("Check each member's work before you call the mission done.")
+                ? gt`Mixed. Enter a prompt to apply to all selected targets.`
+                : gt`Check each member's work before you call the mission done.`
             }
             editable={canOperate}
             multiline
@@ -98,7 +96,7 @@ export function MissionPromptSettings() {
       </SettingsSection>
       {canOperate && saved !== "" ? (
         <Button
-          label={gt("Reset mission prompt to default")}
+          label={gt`Reset mission prompt to default`}
           tone="text"
           onPress={() => {
             draft.current = null;
