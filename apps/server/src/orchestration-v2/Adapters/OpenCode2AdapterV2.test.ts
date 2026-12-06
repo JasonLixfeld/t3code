@@ -4547,6 +4547,45 @@ it.layer(McpProviderSessions.layer)("OpenCode2 adapter", (it) => {
     }),
   );
 
+  it.effect("re-adds a thread's own MCP servers for a wake, as for a user turn", () =>
+    Effect.gen(function* () {
+      const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
+      yield* Effect.addFinalizer(() => mcpSessions.clear(threadId));
+      yield* setUserTools(["docs"], []);
+      const offers: Array<ProviderContinuationRequests.ProviderContinuationRequest> = [];
+      const offered = yield* Deferred.make<void>();
+      const { runtime, thread } = yield* resumed(
+        [
+          userToolRules(["docs"], []),
+          reply("session.update", null),
+          ...addUserMcp("docs"),
+          ...backgroundLaunch(CHILD),
+          event("session.execution.succeeded", { sessionID: SESSION }),
+          event("session.execution.succeeded", { sessionID: CHILD }),
+          childReport("msg_report", "CHILD_OK"),
+          event("session.execution.started", { sessionID: SESSION }),
+          event("session.inbox.delivered", { sessionID: SESSION, inboxID: "msg_report" }),
+          event("session.text.ended", {
+            sessionID: SESSION,
+            assistantMessageID: "msg_reply",
+            ordinal: 0,
+            text: "REPLY",
+          }),
+          event("session.execution.succeeded", { sessionID: SESSION }),
+          // OpenCode may have evicted the Location while the thread was idle.
+          ...addUserMcp("docs"),
+          removeUserMcp("docs"),
+          reply("mcp.remove", null),
+        ],
+        { version: "2.2.6", external: true },
+      ).pipe(offerTo(offers, offered));
+      yield* turnEvents(runtime, runtime.startTurn(withLineage(thread)));
+      yield* Deferred.await(offered);
+      yield* turnEvents(runtime, runtime.startTurn(continuationTurn(thread, offers[0]!)));
+      yield* runtime.unloadThread!({ providerThread: thread });
+    }),
+  );
+
   // regression: #16142 OpenCode 2 threads were missing T3 Code's MCP tools
   it.effect("names each thread's MCP server within OpenCode's limits, one name per thread", () =>
     Effect.gen(function* () {

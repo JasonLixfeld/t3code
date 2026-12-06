@@ -4959,7 +4959,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       }
     });
 
-    const prepareTurn = Effect.fnUntraced(function* (
+    const ensureTurnMcp = Effect.fnUntraced(function* (
       state: ThreadState,
       turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
     ) {
@@ -4970,6 +4970,14 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
         directoryOf(turnInput.runtimePolicy.cwd),
         ensured.mcpSession,
       );
+      return ensured;
+    });
+
+    const prepareTurn = Effect.fnUntraced(function* (
+      state: ThreadState,
+      turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
+    ) {
+      const ensured = yield* ensureTurnMcp(state, turnInput);
       yield* writeInstructions(state, turnInput, ensured);
       return ensured.mcp === "failed";
     });
@@ -5082,7 +5090,7 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
       state: ThreadState,
       turnInput: ProviderAdapter.ProviderAdapterV2TurnInput,
     ) {
-      const ensured = yield* ensureMcp(state, turnInput);
+      const ensured = yield* ensureTurnMcp(state, turnInput);
       if (ensured.mcp === "failed" || (ensured.mcp === "ready" && state.instructedMcp === false)) {
         yield* writeInstructions(state, turnInput, ensured).pipe(
           Effect.timeout(REQUEST_REPLY_TIMEOUT),
