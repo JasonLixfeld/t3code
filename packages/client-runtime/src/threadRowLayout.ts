@@ -74,12 +74,14 @@ type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
-// The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
-// it. Running subagents is new; it only shows while a thread runs some.
+// The fork's card: the title and status first, then the project and machine with the badges.
+// Running subagents only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["projectIcon", "projectName", "spacer", "time"],
-  middle: ["title"],
+  top: ["title", "spacer", "time"],
+  middle: [],
   bottom: [
+    "projectIcon",
+    "projectName",
     "environment:wide",
     "spacer",
     "terminals",
@@ -103,12 +105,12 @@ function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
   };
 }
 
-/** Mobile's thread list keeps its two-line look until someone edits the layout. */
+/** Mobile's two-line card: the title and status, then the project and machine with the badges. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
-  top: ["projectIcon", "title:wrap", "time"],
+  top: ["title:wrap", "time"],
   middle: [],
-  bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  bottom: ["projectIcon", "projectName", "environment:wide", "spacer", "pullRequest", "agents"],
+  hidden: ["branch:wide", "terminals", "subagents", "issues"],
   keep: ["middle", "bottom"],
 };
 

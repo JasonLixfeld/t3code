@@ -772,7 +772,9 @@ describe("missions in the sidebar", () => {
     for (const title of ["Plan the v2 release", "Update the release notes", "Unrelated bug"]) {
       const card = rowOf(screen.container, title);
       const titleBox = screen.getByText(title, { exact: true }).element().getBoundingClientRect();
-      const project = card.querySelector("[data-testid=sidebar-row-project]")!;
+      const project = [...card.querySelectorAll("span")].find(
+        (span) => span.childElementCount === 0 && span.textContent === "web",
+      )!;
       expect(project.textContent).toBe("web");
       expect(project.getBoundingClientRect().top).toBeGreaterThanOrEqual(titleBox.bottom);
     }
