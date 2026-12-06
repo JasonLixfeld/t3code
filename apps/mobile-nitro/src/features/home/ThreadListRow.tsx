@@ -35,11 +35,7 @@ import {
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
 import { canSnooze } from "@t3tools/client-runtime/state/thread-settled";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import {
-  isDefaultSidebarRowLayout,
-  MOBILE_DEFAULT_STORED_LAYOUT,
-  type SidebarRowLayout,
-} from "@t3tools/client-runtime/thread-row-layout";
+import type { SidebarRowLayout } from "@t3tools/client-runtime/thread-row-layout";
 import { type EnvironmentId, type EnvironmentMachineKind } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
 import { findSearchTokenRanges, splitSearchText } from "@t3tools/shared/paletteSearch";
@@ -67,7 +63,6 @@ import { type SwipeActionSpec, SwipeActions } from "../../ui/SwipeActions.tsx";
 import { ProjectFavicon } from "../../ui/ProjectFavicon.tsx";
 import { type Theme, useTheme } from "../../ui/theme.ts";
 import { alert, copyText } from "../../ui/uikit.ts";
-import { ProviderIcon, ProviderInstanceIcon } from "../modelPicker/ProviderIcon.tsx";
 import {
   ThreadHostPressureIcon,
   useThreadHostPressureNote,
@@ -98,56 +93,11 @@ const SLIM_CONTAINER_LAYOUT = {
   paddingTop: 8,
   paddingBottom: 8,
 };
-const TOP_ROW_LAYOUT = { flexDirection: "row" as const, alignItems: "flex-start" as const, gap: 8 };
-const PROJECT_ICON_WRAP_LAYOUT = { height: TITLE_LINE_HEIGHT, justifyContent: "center" as const };
 const FLEX_ONE_LAYOUT = { flex: 1 } as const;
-const STATUS_CLUSTER_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 6,
-  minHeight: TITLE_LINE_HEIGHT,
-};
 const ROW_CENTER_LAYOUT = { flexDirection: "row" as const, alignItems: "center" as const };
-const PROVIDER_CLUSTER_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  marginLeft: 8,
-};
 const MARGIN_LEFT_4_LAYOUT = { marginLeft: 4 } as const;
-const COLLAPSED_LAYOUT = { width: 0, height: 0 } as const;
-const ENV_ROW_LAYOUT = {
-  flex: 1,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 4,
-};
-const FLEX_SHRINK_ONE_LAYOUT = { flexShrink: 1 } as const;
-const PR_PRESSABLE_LAYOUT = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  gap: 4,
-  marginTop: -10,
-  marginBottom: -10,
-  marginRight: -10,
-  marginLeft: -2,
-  padding: 10,
-};
-const SUB_ROW_INSET_LAYOUT = {
-  marginTop: 4,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  paddingLeft: TITLE_INSET,
-};
-const SUB_ROW_FLUSH_LAYOUT = {
-  marginTop: 4,
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  paddingLeft: 0,
-};
 const SEARCH_INSET_LAYOUT = { marginTop: 4, paddingLeft: TITLE_INSET } as const;
 const SEARCH_FLUSH_LAYOUT = { marginTop: 4, paddingLeft: 0 } as const;
-const HISTORY_ICON_LAYOUT = { marginRight: -4 } as const;
-const PROVIDER_NAME_LAYOUT = { marginLeft: 6, maxWidth: 140 } as const;
 const DIVIDER_LAYOUT = { height: 1, marginLeft: 20 } as const;
 const OPACITY_FULL_STYLE = { opacity: 1 } as const;
 const OPACITY_DIM_STYLE = { opacity: 0.55 } as const;
@@ -659,9 +609,6 @@ function ThreadListRowView(props: ThreadRowData) {
   const projectTitle = project?.title ?? "";
   const recedeOpacity = recede ? RECEDE_OPACITY : 1;
   const recedeStyle = recede ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE;
-  const usesCustomLayout =
-    variant === "card" &&
-    !isDefaultSidebarRowLayout(context.rowLayout, MOBILE_DEFAULT_STORED_LAYOUT);
   const openPr =
     pr === null
       ? undefined
@@ -727,7 +674,7 @@ function ThreadListRowView(props: ThreadRowData) {
       </Pressable>
     ) : undefined;
   const body =
-    variant === "card" && usesCustomLayout ? (
+    variant === "card" ? (
       <View layout={CARD_CONTAINER_LAYOUT}>
         <ThreadRowLines
           layout={context.rowLayout}
@@ -776,7 +723,7 @@ function ThreadListRowView(props: ThreadRowData) {
           }}
           status={customStatusNode}
           topTrailing={
-            item.hasQueuedMessages || item.item.pinned ? (
+            item.hasQueuedMessages || item.item.pinned || hostPressure !== null ? (
               <>
                 {item.hasQueuedMessages ? (
                   <Icon
@@ -789,6 +736,9 @@ function ThreadListRowView(props: ThreadRowData) {
                 {item.item.pinned ? (
                   <Icon name="pin" size={11} color={theme.muted} opacity={recedeOpacity} />
                 ) : null}
+                {hostPressure === null ? null : (
+                  <ThreadHostPressureIcon note={hostPressure} opacity={recedeOpacity} />
+                )}
               </>
             ) : undefined
           }
@@ -813,224 +763,6 @@ function ThreadListRowView(props: ThreadRowData) {
             )
           }
         />
-      </View>
-    ) : variant === "card" ? (
-      <View layout={CARD_CONTAINER_LAYOUT}>
-        <View layout={TOP_ROW_LAYOUT}>
-          {project === null ? null : (
-            <View layout={PROJECT_ICON_WRAP_LAYOUT}>
-              <ProjectFavicon
-                environmentId={thread.environmentId}
-                projectTitle={projectTitle}
-                workspaceRoot={project.workspaceRoot}
-                faviconPath={project.faviconPath}
-                projectIcon={project.projectIcon}
-                size={PROJECT_ICON_SIZE}
-                opacity={recedeOpacity}
-              />
-            </View>
-          )}
-          <Text
-            fontSize={16}
-            lineHeight={TITLE_LINE_HEIGHT}
-            fontWeight={recede ? "regular" : "medium"}
-            color={theme.foreground}
-            numberOfLines={2}
-            layout={FLEX_ONE_LAYOUT}
-            style={recede || regenerating ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
-          >
-            {thread.title}
-          </Text>
-          <View layout={STATUS_CLUSTER_LAYOUT}>
-            {item.hasQueuedMessages ? (
-              <Icon
-                name="tray.and.arrow.up"
-                size={12}
-                color={theme.muted}
-                opacity={recedeOpacity}
-              />
-            ) : null}
-            {item.item.pinned ? (
-              <Icon name="pin" size={11} color={theme.muted} opacity={recedeOpacity} />
-            ) : null}
-            {hostPressure === null ? null : (
-              <ThreadHostPressureIcon note={hostPressure} opacity={recedeOpacity} />
-            )}
-            <Pressable
-              isUserInteractionEnabled={showsWoke}
-              onPress={() => {
-                if (showsWoke) Actions.acknowledgeWoke(thread, item.item.wokeAt ?? "");
-              }}
-              layout={ROW_CENTER_LAYOUT}
-            >
-              <Icon
-                name={showsWoke ? "bell.badge" : statusEntry === undefined ? "" : statusEntry.icon}
-                size={showsWoke || statusEntry !== undefined ? 13 : 0}
-                color={
-                  showsWoke
-                    ? theme.warningForeground
-                    : statusEntry === undefined
-                      ? theme.tertiary
-                      : statusEntry.color(theme)
-                }
-                opacity={recedeOpacity}
-              />
-              {showsWoke || statusEntry === undefined || statusEntry.label !== null ? (
-                <Text
-                  fontSize={13}
-                  fontWeight={showsWoke || statusEntry !== undefined ? "bold" : "regular"}
-                  color={
-                    showsWoke
-                      ? theme.warningForeground
-                      : statusEntry === undefined
-                        ? theme.tertiary
-                        : statusEntry.color(theme)
-                  }
-                  layout={showsWoke || statusEntry !== undefined ? MARGIN_LEFT_4_LAYOUT : undefined}
-                  style={recedeStyle}
-                >
-                  {showsWoke
-                    ? m(msg({ context: "thread came back from snooze" })`Woke`)
-                    : statusEntry === undefined
-                      ? item.timeLabel
-                      : m(statusEntry.label!)}
-                </Text>
-              ) : null}
-              {!showsWoke && (status === "working" || status === "waiting") ? (
-                <View layout={MARGIN_LEFT_4_LAYOUT}>
-                  <Duration
-                    environmentId={thread.environmentId}
-                    startedAt={
-                      status === "working"
-                        ? resolveThreadWorkingStartedAt(thread)
-                        : (thread.latestRun?.completedAt ?? null)
-                    }
-                    color={statusEntry!.color(theme)}
-                    style={recedeStyle}
-                  />
-                </View>
-              ) : null}
-            </Pressable>
-          </View>
-        </View>
-        {context.searchMatch === undefined ? null : (
-          <View layout={project === null ? SEARCH_FLUSH_LAYOUT : SEARCH_INSET_LAYOUT}>
-            <SearchMatchExcerpt
-              match={context.searchMatch}
-              query={context.searchQuery}
-              fontSize={13}
-              style={recedeStyle}
-            />
-          </View>
-        )}
-        <View layout={project === null ? SUB_ROW_FLUSH_LAYOUT : SUB_ROW_INSET_LAYOUT}>
-          {(rawStatus === "failed" || rawStatus === "limited") && thread.runtime?.lastError ? (
-            <Text
-              fontSize={13}
-              color={status === "limited" ? theme.warningForeground : theme.danger}
-              numberOfLines={1}
-              layout={FLEX_ONE_LAYOUT}
-              style={recedeStyle}
-            >
-              {thread.runtime.lastError}
-            </Text>
-          ) : context.environmentLabel !== null ? (
-            <View layout={ENV_ROW_LAYOUT}>
-              {context.machine === undefined ? null : (
-                <Icon
-                  name={ENVIRONMENT_MACHINE_SYMBOLS[context.machine]}
-                  size={13}
-                  color={theme.tertiary}
-                  opacity={recedeOpacity}
-                />
-              )}
-              <Text
-                fontSize={13}
-                color={theme.tertiary}
-                numberOfLines={1}
-                layout={FLEX_SHRINK_ONE_LAYOUT}
-                style={recedeStyle}
-              >
-                {context.environmentLabel}
-              </Text>
-            </View>
-          ) : (
-            <View layout={FLEX_ONE_LAYOUT} />
-          )}
-          <Pressable
-            isUserInteractionEnabled={pr !== null}
-            onPress={() => {
-              if (pr === null) return;
-              if (pr.opensList) {
-                navigation.push("ThreadPullRequests", {
-                  environmentId: thread.environmentId,
-                  threadId: thread.id,
-                });
-              } else {
-                navigation.push("PullRequest", {
-                  environmentId: thread.environmentId,
-                  projectId: thread.projectId,
-                  host: pr.host,
-                  repository: pr.repository,
-                  number: pr.number,
-                  title: pr.title,
-                });
-              }
-            }}
-            layout={pr === null ? COLLAPSED_LAYOUT : PR_PRESSABLE_LAYOUT}
-          >
-            <Icon
-              name={pr === null ? "" : pr.icon}
-              size={pr === null ? 0 : 12}
-              color={pr === null ? theme.muted : prColor(theme, pr)}
-              opacity={recedeOpacity}
-            />
-            <Text
-              fontSize={13}
-              color={pr === null ? theme.muted : prColor(theme, pr)}
-              style={recedeStyle}
-            >
-              {pr === null ? "" : pr.label}
-            </Text>
-          </Pressable>
-          {providerInstance === null ? null : (
-            <View layout={PROVIDER_CLUSTER_LAYOUT}>
-              {resolveThreadListV2ProviderDrivers(thread, context.providers)
-                .slice(0, -1)
-                .map((driver, index) => (
-                  <View
-                    // Provider history can repeat a driver; recycle slots in place by position.
-                    // oxlint-disable-next-line react/no-array-index-key
-                    key={index}
-                    layout={HISTORY_ICON_LAYOUT}
-                  >
-                    <ProviderIcon driver={driver} size={12} opacity={0.3 * recedeOpacity} />
-                  </View>
-                ))}
-              <ProviderInstanceIcon
-                driver={providerInstance.driverKind}
-                size={14}
-                iconUrl={providerIconUrl}
-                displayName={providerInstance.displayName}
-                accentColor={providerInstance.accentColor}
-                showBadge={providerInstance.showBadge}
-                opacity={recedeOpacity}
-              />
-              {providerNameLabel === null ? null : (
-                <Text
-                  fontSize={12}
-                  color={theme.tertiary}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                  layout={PROVIDER_NAME_LAYOUT}
-                  style={recedeStyle}
-                >
-                  {providerNameLabel}
-                </Text>
-              )}
-            </View>
-          )}
-        </View>
       </View>
     ) : (
       <View layout={SLIM_CONTAINER_LAYOUT}>
