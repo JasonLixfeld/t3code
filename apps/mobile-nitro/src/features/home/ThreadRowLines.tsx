@@ -57,8 +57,10 @@ const INLINE_ROW_LAYOUT = {
   alignItems: "center" as const,
   gap: 4,
 };
-// A 10pt touch margin around the small badge; the negative margins keep it where it was drawn.
-const PR_HIT_LAYOUT = {
+// The badge's own slot is the tappable view: UIKit sends a touch only within a view's bounds.
+// Its padding is the touch margin, and the negative margins keep the badge where it was drawn.
+const PR_PRESSABLE_LAYOUT = {
+  flexShrink: 0,
   marginTop: -10,
   marginBottom: -10,
   marginLeft: -10,
@@ -223,20 +225,13 @@ export function renderThreadRowToken(
     case "pullRequest": {
       if (content.pr === null) return null;
       const pr = content.pr;
-      const badge = (
+      return (
         <View layout={INLINE_ROW_LAYOUT}>
           <Icon name={pr.icon} size={12} color={pr.color} opacity={opacity} />
           <Text fontSize={13} lineHeight={METADATA_LINE_HEIGHT} color={pr.color} style={dimStyle}>
             {pr.label}
           </Text>
         </View>
-      );
-      return pr.onPress ? (
-        <Pressable onPress={pr.onPress} layout={PR_HIT_LAYOUT}>
-          {badge}
-        </Pressable>
-      ) : (
-        badge
       );
     }
     case "issues": {
@@ -392,6 +387,14 @@ export function ThreadRowLines(props: {
       const grows =
         token.id === "spacer" ||
         (token.id === "title" && !tokens.some((other) => other.id === "spacer"));
+      const openPr = token.id === "pullRequest" ? content.pr?.onPress : undefined;
+      if (openPr !== undefined) {
+        return (
+          <Pressable key={token.key} onPress={openPr} layout={PR_PRESSABLE_LAYOUT}>
+            {node}
+          </Pressable>
+        );
+      }
       return (
         <View
           key={token.key}
