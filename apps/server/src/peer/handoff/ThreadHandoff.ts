@@ -30,6 +30,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import { runtimeModeRank } from "../../mcp/delegatedTaskModes.ts";
+import * as MissionStore from "../../missions/MissionStore.ts";
 import type * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { AttachmentToolkit } from "../../mcp/toolkits/attachment/tools.ts";
 import { ProjectToolkit } from "../../mcp/toolkits/project/tools.ts";
@@ -113,6 +114,13 @@ const STILL_FENCED =
 const SUBAGENTS_STILL_WORK =
   "Background subagents are still working in this thread. Move it once they finish, or stop them.";
 
+// Mission wakes and statuses follow a thread by its id here, so a moved one strands its mission.
+const IN_A_MISSION = {
+  lead: "This thread leads a mission, so it cannot move to another machine. End the mission first, then move it.",
+  member:
+    "This thread is in a mission, so it cannot move to another machine. Remove it from the mission first, then move it.",
+} as const;
+
 const fromRemote = (cause: OrchestratorMcpFailure) =>
   new ThreadHandoffError({ reason: "failed", message: cause.message, cause });
 
@@ -128,9 +136,23 @@ const make = Effect.gen(function* () {
   const httpClient = yield* HttpClient.HttpClient;
   const fileSystem = yield* FileSystem.FileSystem;
   const random = yield* SecureRandom.SecureRandom;
+  const missions = yield* MissionStore.MissionStore;
   const hereId = yield* ServerEnvironment.ServerEnvironment.pipe(
     Effect.flatMap((environment) => environment.getEnvironmentId),
   );
+
+  const refuseMissionThread = (threadId: ThreadId) =>
+    missions
+      .claim(threadId)
+      .pipe(
+        Effect.flatMap((claim) =>
+          claim === undefined
+            ? Effect.void
+            : Effect.fail(
+                new ThreadHandoffError({ reason: "refused", message: IN_A_MISSION[claim.role] }),
+              ),
+        ),
+      );
 
   /** The thread's agent, acting on its own behalf there through the link. */
   const scopeFor = (thread: {
@@ -373,6 +395,7 @@ const make = Effect.gen(function* () {
     if (uncertain) recovering.set(threadId, handoff.handoffId);
     const scope = scopeFor(thread);
     const result = yield* Effect.gen(function* () {
+      if (!uncertain) yield* refuseMissionThread(threadId);
       const projectId = yield* remoteProject(
         scope,
         handoff.environmentId,
@@ -530,6 +553,7 @@ const make = Effect.gen(function* () {
               new ThreadHandoffError({ reason: "not_found", message: "The thread was not found." }),
           ),
         );
+      yield* refuseMissionThread(threadId);
       const listed = yield* links.list.pipe(
         Effect.mapError(
           (cause) => new ThreadHandoffError({ reason: "failed", message: cause.message, cause }),
@@ -650,6 +674,7 @@ const make = Effect.gen(function* () {
           message: "Unarchive the thread to move it.",
         });
       }
+      yield* refuseMissionThread(thread.id);
       // Moving on over a broader link would shed the limit this thread arrived with.
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
         return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });
@@ -718,6 +743,7 @@ const make = Effect.gen(function* () {
           message: "Unarchive the thread to move it.",
         });
       }
+      yield* refuseMissionThread(thread.id);
       // Moving on over a broader link would shed the limit this thread arrived with.
       if (thread.linkOrigin !== undefined && linkOriginIsFenced(thread.linkOrigin)) {
         return yield* new ThreadHandoffError({ reason: "refused", message: STILL_FENCED });

@@ -65,6 +65,7 @@ import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "../Pee
 import * as RemoteDelegation from "../RemoteDelegation.ts";
 import * as HandoffGit from "./HandoffGit.ts";
 import * as HandoffImport from "./HandoffImport.ts";
+import * as MissionStore from "../../missions/MissionStore.ts";
 import * as ThreadHandoff from "./ThreadHandoff.ts";
 import * as PeerLinkRequests from "../PeerLinkRequests.ts";
 
@@ -360,6 +361,7 @@ const makeLaptop = (
             }),
           ).pipe(Layer.provide(HandoffGit.layer));
     const layerHere = ThreadHandoff.layer.pipe(
+      Layer.provideMerge(MissionStore.layer),
       Layer.provideMerge(forwarding),
       Layer.provide(handoffGit),
       Layer.provide(
@@ -388,6 +390,7 @@ const makeLaptop = (
       orchestrator: Context.get(core, Orchestrator.OrchestratorV2),
       threads: Context.get(core, ThreadManagement.ThreadManagementService),
       handoff: Context.get(here, ThreadHandoff.ThreadHandoff),
+      missions: Context.get(here, MissionStore.MissionStore),
     };
   });
 
@@ -686,6 +689,42 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
       expect(moved.state).toBe("departed");
     }),
   ).pipe(Effect.provide(layerTestHost)),
+);
+
+it.live.each([
+  { role: "lead", refusal: "End the mission first" },
+  { role: "member", refusal: "Remove it from the mission first" },
+] as const)(
+  "a mission's $role cannot move to another machine, so its mission is not stranded",
+  ({ role, refusal }) =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const { root, laptopRepo, boxRepo } = yield* makeRepos;
+        const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
+        const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
+        const a = yield* makeLaptop(laptopRepo, turns);
+        yield* linkTo(a.links, b, "full-access");
+        yield* seedThread(a, laptopRepo);
+        const claim = { missionId: "m1", name: "Ship v2", owner: "laptop", generation: "g1" };
+        if (role === "lead") {
+          yield* a.missions.createMission({ ...claim, threadId });
+        } else {
+          yield* a.missions.createMission({ ...claim, threadId: ThreadId.make("thread:lead") });
+          yield* a.missions.join({ ...claim, threadId, generation: "g2" });
+        }
+
+        const refusedOptions = yield* Effect.flip(a.handoff.options(threadId));
+        expect(refusedOptions.message).toContain(refusal);
+        const refusedStart = yield* Effect.flip(
+          a.handoff.start({ threadId, environmentId: box.environmentId }),
+        );
+        expect(refusedStart.message).toContain(refusal);
+        expect(
+          (yield* a.orchestrator.getThreadProjection(threadId)).thread.handoff,
+        ).toBeUndefined();
+      }),
+    ).pipe(Effect.provide(layerTestHost)),
 );
 
 it.live.each(["branch diverged"] as const)(
